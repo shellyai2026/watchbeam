@@ -11,5 +11,8 @@ All-in-one Android phone app to **design, load & edit, compile, sign, and wirele
     - **Fixed Android 15/16 Edge-to-Edge status bar overlap** so the `WatchBeam` header sits cleanly below the clock and notification icons.
   - Includes full built-in **Watch Face Studio**, Samsung My Files APK picker fix, Auto-Reconnect, Share-to-WatchBeam, Split `.apks`/`.xapk` Bundles, Batch Queue, Watch Apps + APK Backup, Watch Screenshots, Wi-Fi File Push, Mini ADB Shell & Foreground Transfer Service.
   - SHA-256: `c08307c9fd1721a23ca12b139fef8823a729b76e60f9e060735807c30f50b4fc`
+- **[Download ChronoTourbillon-Watch8-v1.0.0.apk (759 KB — New Intricate Mechanical Watch Face)](https://github.com/shellyai2026/watchbeam/raw/main/dist/ChronoTourbillon-Watch8-v1.0.0.apk)**
+  - Skeletonized Swiss-inspired mechanical tourbillon with **11 mathematically interlocking spinning gears**, 4-layer animated 6 o'clock flying tourbillon (escape wheel, breathing blued hairspring, 2.5 Hz oscillating balance wheel, 60s rotating cage + floating rhodium bridge), 24-hour rotating Day/Night celestial disc, live Power Reserve & Step Chrono needles, pulsing Heart Rate ruby, sweeping second hand, Gyro sapphire tilt glare, 4 on-watch themes & AOD mode.
+  - SHA-256: `4505d0a283cb59884c44fc2ff1c5d1d571412a02fed51786b405eeb0487a1e65`
 - **[Download SolarDigital-Watch8-v1.0.1.apk (190 KB, standalone watch face)](https://github.com/shellyai2026/watchbeam/raw/main/dist/SolarDigital-Watch8-v1.0.1.apk)**
   - SHA-256: `a89a244d8e5752d61537fbabd5dadc3aa1469d4bd310a847a6b8b1929a010c54`
