@@ -11,8 +11,8 @@ android {
         applicationId = "com.joe.watchbeam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.2.1"
+        versionCode = 10
+        versionName = "2.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -25,7 +25,7 @@ android {
         create("release") {
             storeFile = file("../watchbeam-release.keystore")
             storePassword = System.getenv("WATCHBEAM_KS_PASS") ?: ""
-            keyAlias = System.getenv("WATCHBEAM_KS_ALIAS") ?: "watchbeam"
+            keyAlias = "watchbeam"
             keyPassword = System.getenv("WATCHBEAM_KS_PASS") ?: ""
             enableV1Signing = true
             enableV2Signing = true

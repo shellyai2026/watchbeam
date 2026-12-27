@@ -20,6 +20,7 @@ import com.google.android.material.chip.Chip
 import com.joe.watchbeam.R
 import com.joe.watchbeam.crypto.AdbKeyManager
 import com.joe.watchbeam.databinding.ActivityMainBinding
+import com.joe.watchbeam.preview.WffValidator
 import com.joe.watchbeam.util.WatchMediaSaver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,9 +30,10 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Controls the Watch Face Studio (`Studio` tab):
- *  - Live circular Galaxy Watch8 preview (Interactive & AOD) + Visual Builder
- *  - Load & Edit ANY existing Watch Face APK (Visual Studio Remix OR Direct APK Editor:
+ * Controls the Watch Face Builder (`Build` tab):
+ *  - Live circular Galaxy Watch8 preview (Interactive & AOD) + full component-by-component Visual Builder
+ *  - 1-tap Starter Templates, 60 FPS Preview & WFF v2 validation, and on-phone APK compiler/signer
+ *  - Load & Edit ANY existing Watch Face APK (Visual Builder Remix OR Direct APK Editor:
  *    rename, change package ID, preview & replace any PNG drawable, edit `res/raw/watchface.xml`,
  *    and rebuild/re-sign v2+v3 directly on the phone!)
  */
@@ -61,10 +63,16 @@ class WatchFaceStudioController(
     private val replacedDrawables = LinkedHashMap<String, ByteArray>()
 
     fun setup() {
+        populateTemplateChips()
+        populateClockFontChips()
+        populateHandStyleChips()
         populateBackdropChips()
         populateDialChips()
+        populateOuterRingChips()
         populateAccentChips()
         populateTimeColorChips()
+        populateDateFormatChips()
+        populateComplicationChips()
         bindControls()
         renderSavedDrafts()
         applySpecToUi(currentSpec)
@@ -398,6 +406,13 @@ class WatchFaceStudioController(
             b.tvStudioPackageId.text = "Package: ${currentSpec.packageName} · v1.0.${currentSpec.versionCode}"
         }
 
+        b.etStudioSignature.doAfterTextChanged { text ->
+            if (suppressUiSync) return@doAfterTextChanged
+            val sig = text?.toString()?.trim().orEmpty().take(18)
+            currentSpec = currentSpec.copy(customSignature = sig)
+            refreshPreview()
+        }
+
         b.chipGroupClockStyle.setOnCheckedStateChangeListener { _, checkedIds ->
             if (suppressUiSync) return@setOnCheckedStateChangeListener
             val style = when (checkedIds.firstOrNull()) {
@@ -417,7 +432,13 @@ class WatchFaceStudioController(
 
         b.switchStudioSeconds.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
-            currentSpec = currentSpec.copy(showSeconds = checked, sweepSeconds = checked)
+            currentSpec = currentSpec.copy(showSeconds = checked)
+            refreshPreview()
+        }
+
+        b.switchStudioSweepSeconds.setOnCheckedChangeListener { _, checked ->
+            if (suppressUiSync) return@setOnCheckedChangeListener
+            currentSpec = currentSpec.copy(sweepSeconds = checked)
             refreshPreview()
         }
 
@@ -438,12 +459,13 @@ class WatchFaceStudioController(
         b.switchStudioDate.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
             currentSpec = currentSpec.copy(showDate = checked)
+            b.chipGroupDateFormat.alpha = if (checked) 1.0f else 0.45f
             refreshPreview()
         }
 
-        b.switchStudioBatteryArc.setOnCheckedChangeListener { _, checked ->
+        b.switchStudioWeather.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
-            currentSpec = currentSpec.copy(showBatteryArc = checked)
+            currentSpec = currentSpec.copy(showWeather = checked)
             refreshPreview()
         }
 
@@ -453,15 +475,30 @@ class WatchFaceStudioController(
             refreshPreview()
         }
 
+        b.switchStudioDistanceKm.setOnCheckedChangeListener { _, checked ->
+            if (suppressUiSync) return@setOnCheckedChangeListener
+            currentSpec = currentSpec.copy(showDistanceKm = checked)
+            refreshPreview()
+        }
+
         b.switchStudioHeartRate.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
             currentSpec = currentSpec.copy(showHeartRate = checked)
             refreshPreview()
         }
 
+        b.switchStudioBatteryText.setOnCheckedChangeListener { _, checked ->
+            if (suppressUiSync) return@setOnCheckedChangeListener
+            currentSpec = currentSpec.copy(showBatteryText = checked)
+            refreshPreview()
+        }
+
         b.switchStudioComplications.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
             currentSpec = currentSpec.copy(showComplications = checked)
+            val compAlpha = if (checked) 1.0f else 0.45f
+            b.chipGroupLeftComplication.alpha = compAlpha
+            b.chipGroupRightComplication.alpha = compAlpha
             refreshPreview()
         }
 
@@ -471,12 +508,61 @@ class WatchFaceStudioController(
             Toast.makeText(context, "Saved draft '${currentSpec.name}'", Toast.LENGTH_SHORT).show()
         }
 
+        b.btnStudioTestInPreview.setOnClickListener {
+            testCurrentDesignInPreview()
+        }
+
         b.btnStudioBuildAndBeam.setOnClickListener {
             compileCustomWatchFace(beamToWatch = true)
         }
 
         b.btnStudioSaveApk.setOnClickListener {
             compileCustomWatchFace(beamToWatch = false)
+        }
+    }
+
+    private fun testCurrentDesignInPreview() {
+        if (isBuilding) return
+        isBuilding = true
+        setBuildButtonsEnabled(false)
+        val previewSpec = currentSpec
+        showStatus("Compiling '${previewSpec.name}' for 60 FPS Preview & WFF v2 check...", isError = false)
+
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val identity = signingKeyManager.getOrCreateIdentity("WatchBeamStudio")
+                    val assets = WatchFaceArtworkRenderer.renderAllAssets(previewSpec)
+                    val outDir = File(context.cacheDir, "studio_builds").apply { mkdirs() }
+                    val outApk = File(outDir, "preview_test.apk")
+                    context.assets.open(WatchFaceApkBuilder.TEMPLATE_ASSET_NAME).use { tplStream ->
+                        WatchFaceApkBuilder.buildAndSign(
+                            templateStream = tplStream,
+                            spec = previewSpec,
+                            assets = assets,
+                            signingIdentity = identity,
+                            workDir = File(outDir, "work_preview"),
+                            outputSignedApk = outApk
+                        )
+                    }
+                    val report = WffValidator.validateApk(outApk)
+                    outApk to report
+                }
+            }
+
+            isBuilding = false
+            setBuildButtonsEnabled(true)
+
+            result.onSuccess { (apkFile, report) ->
+                if (report.errorCount > 0) {
+                    showStatus("WFF v2 check flagged ${report.errorCount} issue(s) — inspect in Preview tab.", isError = true)
+                } else {
+                    showStatus("WFF v2 valid (${report.drawableCount} drawables) — opening 60 FPS Preview...", isError = false)
+                }
+                onPreviewLiveApk(apkFile, previewSpec.name, null, null)
+            }.onFailure { err ->
+                showStatus("Preview build failed: ${err.message}", isError = true)
+            }
         }
     }
 
@@ -513,6 +599,12 @@ class WatchFaceStudioController(
                             outputSignedApk = signedApk
                         )
                     }
+                    val report = WffValidator.validateApk(signedApk)
+                    if (!report.isCleanWff) {
+                        val firstErr = report.issues.firstOrNull { it.severity == WffValidator.Severity.ERROR }?.message
+                            ?: "WFF v2 validation failed."
+                        error("WFF v2 validation failed: $firstErr")
+                    }
                     signedApk
                 }
             }
@@ -523,7 +615,7 @@ class WatchFaceStudioController(
             result.onSuccess { apkFile ->
                 val kb = (apkFile.length() / 1024L).coerceAtLeast(1L)
                 if (beamToWatch) {
-                    showStatus("Built signed WFF v2 APK ($kb KB) — beaming to Watch8...", isError = false)
+                    showStatus("Built verified WFF v2 APK ($kb KB) — beaming to Watch8...", isError = false)
                     onBeamBuiltApk(apkFile, buildSpec.name, buildSpec.packageName, "1.0.${buildSpec.versionCode}", true)
                 } else {
                     val saved = withContext(Dispatchers.IO) {
@@ -565,6 +657,56 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun populateTemplateChips() {
+        b.chipGroupTemplates.removeAllViews()
+        WatchFaceSpec.STARTER_TEMPLATES.forEach { (label, templateSpec) ->
+            val chip = Chip(context).apply {
+                text = label
+                isCheckable = false
+                chipStrokeWidth = 2f
+                chipStrokeColor = ColorStateList.valueOf(Color.parseColor(templateSpec.accentColorHex))
+                setOnClickListener {
+                    currentSpec = templateSpec.copy(versionCode = 1)
+                    applySpecToUi(currentSpec)
+                    showStatus("Loaded '$label' template — customize any component below!", isError = false)
+                }
+            }
+            b.chipGroupTemplates.addView(chip)
+        }
+    }
+
+    private fun populateClockFontChips() {
+        b.chipGroupClockFont.removeAllViews()
+        ClockFontStyle.entries.forEach { font ->
+            val chip = Chip(context).apply {
+                text = font.label
+                isCheckable = true
+                tag = font
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(clockFontStyle = font)
+                    refreshPreview()
+                }
+            }
+            b.chipGroupClockFont.addView(chip)
+        }
+    }
+
+    private fun populateHandStyleChips() {
+        b.chipGroupHandStyle.removeAllViews()
+        HandStyle.entries.forEach { style ->
+            val chip = Chip(context).apply {
+                text = style.label
+                isCheckable = true
+                tag = style
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(handStyle = style)
+                    refreshPreview()
+                }
+            }
+            b.chipGroupHandStyle.addView(chip)
+        }
+    }
+
     private fun populateBackdropChips() {
         b.chipGroupBackdrop.removeAllViews()
         BackdropStyle.entries.forEach { style ->
@@ -598,6 +740,25 @@ class WatchFaceStudioController(
                 }
             }
             b.chipGroupDial.addView(chip)
+        }
+    }
+
+    private fun populateOuterRingChips() {
+        b.chipGroupOuterRing.removeAllViews()
+        OuterRingMode.entries.forEach { ring ->
+            val chip = Chip(context).apply {
+                text = ring.label
+                isCheckable = true
+                tag = ring
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(
+                        outerRingMode = ring,
+                        showBatteryArc = ring != OuterRingMode.NONE
+                    )
+                    refreshPreview()
+                }
+            }
+            b.chipGroupOuterRing.addView(chip)
         }
     }
 
@@ -637,6 +798,68 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun populateDateFormatChips() {
+        b.chipGroupDateFormat.removeAllViews()
+        DateFormatStyle.entries.forEach { fmt ->
+            val chip = Chip(context).apply {
+                text = fmt.label
+                isCheckable = true
+                tag = fmt
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(dateFormatStyle = fmt, showDate = true)
+                    if (!b.switchStudioDate.isChecked) {
+                        suppressUiSync = true
+                        b.switchStudioDate.isChecked = true
+                        b.chipGroupDateFormat.alpha = 1.0f
+                        suppressUiSync = false
+                    }
+                    refreshPreview()
+                }
+            }
+            b.chipGroupDateFormat.addView(chip)
+        }
+    }
+
+    private fun populateComplicationChips() {
+        b.chipGroupLeftComplication.removeAllViews()
+        b.chipGroupRightComplication.removeAllViews()
+        ComplicationPreset.entries.forEach { preset ->
+            val leftChip = Chip(context).apply {
+                text = preset.label
+                isCheckable = true
+                tag = preset
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(leftComplication = preset, showComplications = true)
+                    ensureComplicationsSwitchOn()
+                    refreshPreview()
+                }
+            }
+            b.chipGroupLeftComplication.addView(leftChip)
+
+            val rightChip = Chip(context).apply {
+                text = preset.label
+                isCheckable = true
+                tag = preset
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(rightComplication = preset, showComplications = true)
+                    ensureComplicationsSwitchOn()
+                    refreshPreview()
+                }
+            }
+            b.chipGroupRightComplication.addView(rightChip)
+        }
+    }
+
+    private fun ensureComplicationsSwitchOn() {
+        if (!b.switchStudioComplications.isChecked) {
+            suppressUiSync = true
+            b.switchStudioComplications.isChecked = true
+            b.chipGroupLeftComplication.alpha = 1.0f
+            b.chipGroupRightComplication.alpha = 1.0f
+            suppressUiSync = false
+        }
+    }
+
     private fun renderSavedDrafts() {
         val drafts = draftStore.loadAll()
         b.chipGroupSavedDrafts.removeAllViews()
@@ -664,6 +887,7 @@ class WatchFaceStudioController(
         try {
             b.etStudioFaceName.setText(spec.name)
             b.tvStudioPackageId.text = "Package: ${spec.packageName} · v1.0.${spec.versionCode}"
+            b.etStudioSignature.setText(spec.customSignature)
             when (spec.clockStyle) {
                 ClockStyle.DIGITAL -> b.chipClockDigital.isChecked = true
                 ClockStyle.ANALOG -> b.chipClockAnalog.isChecked = true
@@ -671,18 +895,30 @@ class WatchFaceStudioController(
             }
             b.switchStudio24Hour.isChecked = spec.use24Hour
             b.switchStudioSeconds.isChecked = spec.showSeconds
+            b.switchStudioSweepSeconds.isChecked = spec.sweepSeconds
             b.seekStudioDim.progress = spec.bgDimPercent
             b.tvStudioDimLabel.text = "Background Darken (for crisp text): ${spec.bgDimPercent}%"
             b.switchStudioDate.isChecked = spec.showDate
-            b.switchStudioBatteryArc.isChecked = spec.showBatteryArc
+            b.chipGroupDateFormat.alpha = if (spec.showDate) 1.0f else 0.45f
+            b.switchStudioWeather.isChecked = spec.showWeather
             b.switchStudioSteps.isChecked = spec.showSteps
+            b.switchStudioDistanceKm.isChecked = spec.showDistanceKm
             b.switchStudioHeartRate.isChecked = spec.showHeartRate
+            b.switchStudioBatteryText.isChecked = spec.showBatteryText
             b.switchStudioComplications.isChecked = spec.showComplications
+            val compAlpha = if (spec.showComplications) 1.0f else 0.45f
+            b.chipGroupLeftComplication.alpha = compAlpha
+            b.chipGroupRightComplication.alpha = compAlpha
+
+            selectChipByTag(b.chipGroupClockFont, spec.clockFontStyle)
+            selectChipByTag(b.chipGroupHandStyle, spec.handStyle)
             syncBackdropSelection()
-            for (i in 0 until b.chipGroupDial.childCount) {
-                val c = b.chipGroupDial.getChildAt(i) as? Chip ?: continue
-                c.isChecked = c.tag == spec.dialStyle
-            }
+            selectChipByTag(b.chipGroupDial, spec.dialStyle)
+            selectChipByTag(b.chipGroupOuterRing, spec.effectiveOuterRing)
+            selectChipByTag(b.chipGroupDateFormat, spec.dateFormatStyle)
+            selectChipByTag(b.chipGroupLeftComplication, spec.leftComplication)
+            selectChipByTag(b.chipGroupRightComplication, spec.rightComplication)
+
             for (i in 0 until b.chipGroupAccentColor.childCount) {
                 val c = b.chipGroupAccentColor.getChildAt(i) as? Chip ?: continue
                 c.isChecked = (c.tag as? String).equals(spec.accentColorHex, ignoreCase = true)
@@ -697,11 +933,15 @@ class WatchFaceStudioController(
         refreshPreview()
     }
 
-    private fun syncBackdropSelection() {
-        for (i in 0 until b.chipGroupBackdrop.childCount) {
-            val c = b.chipGroupBackdrop.getChildAt(i) as? Chip ?: continue
-            c.isChecked = c.tag == currentSpec.backdropStyle
+    private fun selectChipByTag(group: com.google.android.material.chip.ChipGroup, target: Any) {
+        for (i in 0 until group.childCount) {
+            val c = group.getChildAt(i) as? Chip ?: continue
+            c.isChecked = c.tag == target
         }
+    }
+
+    private fun syncBackdropSelection() {
+        selectChipByTag(b.chipGroupBackdrop, currentSpec.backdropStyle)
     }
 
     private fun refreshPreview() {
@@ -711,6 +951,7 @@ class WatchFaceStudioController(
     private fun setBuildButtonsEnabled(enabled: Boolean) {
         b.btnStudioBuildAndBeam.isEnabled = enabled
         b.btnStudioSaveApk.isEnabled = enabled
+        b.btnStudioTestInPreview.isEnabled = enabled
         b.btnRebuildAndBeamEdited.isEnabled = enabled
         b.btnSaveEditedApk.isEnabled = enabled
     }

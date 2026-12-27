@@ -55,10 +55,11 @@ class WatchFacePreviewView @JvmOverloads constructor(
         val bgChanged = newSpec.backdropStyle != spec.backdropStyle ||
             newSpec.customPhotoPath != spec.customPhotoPath ||
             newSpec.bgDimPercent != spec.bgDimPercent ||
+            (newSpec.backdropStyle == BackdropStyle.CYBER_GRID && newSpec.accentColorHex != spec.accentColorHex) ||
             cachedBg == null
         val dialChanged = newSpec.dialStyle != spec.dialStyle ||
             newSpec.accentColorHex != spec.accentColorHex ||
-            newSpec.showBatteryArc != spec.showBatteryArc ||
+            newSpec.effectiveOuterRing != spec.effectiveOuterRing ||
             cachedDial == null
 
         spec = newSpec

@@ -2,6 +2,7 @@ package com.joe.watchbeam.studio
 
 import com.joe.watchbeam.adb.ApkInspector
 import com.joe.watchbeam.crypto.AdbKeyManager
+import com.joe.watchbeam.preview.WffValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -15,11 +16,11 @@ import java.util.zip.Deflater
 import java.util.zip.ZipFile
 
 /**
- * End-to-end verification of WatchBeam's on-phone Watch Face Studio APK compiler:
- *  - Generates real Digital, Analog, and Hybrid WFF v2 APKs using only WatchBeam's pure-Kotlin
- *    [BinaryResourcePatcher], [WffXmlGenerator], and [WatchFaceApkBuilder] (AOSP `apksig`).
- *  - Verifies every generated APK using real Android SDK `aapt2 dump badging`, `apksigner verify`,
- *    `zipalign -c -v 4`, and the official Wear OS WFF v2 XSD 1.1 validator when available.
+ * End-to-end verification of WatchBeam's on-phone Watch Face Builder APK compiler:
+ *  - Generates real Digital, Analog, Hybrid, and all 5 Starter Template WFF v2 APKs using only
+ *    WatchBeam's pure-Kotlin [BinaryResourcePatcher], [WffXmlGenerator], and [WatchFaceApkBuilder].
+ *  - Verifies every generated APK using [WffValidator], real Android SDK `aapt2 dump badging`,
+ *    `apksigner verify`, `zipalign -c -v 4`, and the official Wear OS WFF v2 XSD validator.
  */
 class WatchFaceStudioEndToEndTest {
 
@@ -63,8 +64,80 @@ class WatchFaceStudioEndToEndTest {
         return code to output
     }
 
+    private fun verifyCompiledSpecApk(
+        templateFile: File,
+        identity: AdbKeyManager.AdbIdentity,
+        assets: WatchFaceApkBuilder.RenderedAssets,
+        spec: WatchFaceSpec
+    ) {
+        val outApk = File(tempFolder.root, "${spec.id}.apk")
+        FileInputStream(templateFile).use { tpl ->
+            WatchFaceApkBuilder.buildAndSign(
+                templateStream = tpl,
+                spec = spec,
+                assets = assets,
+                signingIdentity = identity,
+                workDir = tempFolder.newFolder("work_${spec.id}_${spec.versionCode}"),
+                outputSignedApk = outApk
+            )
+        }
+
+        assertTrue("Signed APK should exist for ${spec.name}", outApk.exists() && outApk.length() > 1024)
+
+        // 1. Inspect with WatchBeam's own ApkInspector and WffValidator
+        val meta = ApkInspector.inspectZipOnly(outApk, spec.name)
+        assertTrue("ApkInspector must accept generated APK: ${meta.validationError}", meta.isValidApk)
+        assertTrue("Generated APK must be detected as WFF watch face", meta.isWatchFaceFormat)
+
+        val report = WffValidator.validateApk(outApk)
+        assertTrue(
+            "WffValidator must pass cleanly for ${spec.name}, issues=${report.issues}",
+            report.isCleanWff
+        )
+
+        // 2. Verify resources.arsc is uncompressed (STORED) and validate watchface.xml against official WFF v2 XSD 1.1
+        val wffXsd = File("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/14a28643-db34-47e0-88ce-a7e0e335f7c3/scratch/wff-spec/third_party/wff/specification/documents/2/watchface.xsd")
+        ZipFile(outApk).use { zf ->
+            val arsc = zf.getEntry("resources.arsc")
+            assertEquals(java.util.zip.ZipEntry.STORED, arsc.method)
+            val xml = zf.getInputStream(zf.getEntry("res/raw/watchface.xml")).bufferedReader().readText()
+            assertTrue(xml.contains("<WatchFace width=\"450\" height=\"450\" clipShape=\"CIRCLE\">"))
+            if (wffXsd.exists()) {
+                val xmlTmp = File(tempFolder.root, "${spec.id}_watchface.xml").apply { writeText(xml) }
+                validateWithWffXsd11(wffXsd, xmlTmp, spec.name)
+            }
+        }
+
+        // 3. Verify with real Google Android SDK tools when present on build host
+        val sdkBuildTools = File("/opt/android-sdk/build-tools/35.0.0")
+        val aapt2 = File(sdkBuildTools, "aapt2")
+        val apksigner = File(sdkBuildTools, "apksigner")
+        val zipalign = File(sdkBuildTools, "zipalign")
+
+        if (aapt2.exists()) {
+            val (code, out) = runTool(aapt2.absolutePath, "dump", "badging", outApk.absolutePath)
+            assertEquals("aapt2 dump badging failed for ${spec.name}:\n$out", 0, code)
+            assertTrue("Expected package ${spec.packageName} in:\n$out", out.contains("package: name='${spec.packageName}'"))
+            assertTrue("Expected versionCode='${spec.versionCode}' in:\n$out", out.contains("versionCode='${spec.versionCode}'"))
+            assertTrue("Expected application-label:'${spec.name}' in:\n$out", out.contains("application-label:'${spec.name}'"))
+            assertTrue("Expected WFF version 2 property in:\n$out", out.contains("com.google.wear.watchface.format.version' value='2'"))
+        }
+
+        if (apksigner.exists()) {
+            val (code, out) = runTool(apksigner.absolutePath, "verify", "--verbose", "--min-sdk-version", "26", outApk.absolutePath)
+            assertEquals("apksigner verify failed for ${spec.name}:\n$out", 0, code)
+            assertTrue("Expected v2 verified:\n$out", out.contains("Verified using v2 scheme (APK Signature Scheme v2): true"))
+            assertTrue("Expected v3 verified:\n$out", out.contains("Verified using v3 scheme (APK Signature Scheme v3): true"))
+        }
+
+        if (zipalign.exists()) {
+            val (code, out) = runTool(zipalign.absolutePath, "-c", "-v", "4", outApk.absolutePath)
+            assertEquals("zipalign -c -v 4 failed for ${spec.name}:\n$out", 0, code)
+        }
+    }
+
     @Test
-    fun buildsValidSignedAlignedWffV2ApksForDigitalAnalogAndHybridFaces() {
+    fun buildsValidSignedAlignedWffV2ApksForDigitalAnalogHybridAndAllTemplates() {
         val templateFile = File("src/main/assets/wff_studio_template.apk")
         assertTrue("Template APK must exist at ${templateFile.absolutePath}", templateFile.exists())
 
@@ -130,74 +203,15 @@ class WatchFaceStudioEndToEndTest {
                 showHeartRate = false,
                 showComplications = false
             )
-        )
-
-        val sdkBuildTools = File("/opt/android-sdk/build-tools/35.0.0")
-        val aapt2 = File(sdkBuildTools, "aapt2")
-        val apksigner = File(sdkBuildTools, "apksigner")
-        val zipalign = File(sdkBuildTools, "zipalign")
+        ) + WatchFaceSpec.STARTER_TEMPLATES.map { it.second }
 
         for (spec in specs) {
-            val outApk = File(tempFolder.root, "${spec.id}.apk")
-            FileInputStream(templateFile).use { tpl ->
-                WatchFaceApkBuilder.buildAndSign(
-                    templateStream = tpl,
-                    spec = spec,
-                    assets = assets,
-                    signingIdentity = identity,
-                    workDir = tempFolder.newFolder("work_${spec.id}"),
-                    outputSignedApk = outApk
-                )
-            }
-
-            assertTrue("Signed APK should exist", outApk.exists() && outApk.length() > 1024)
-
-            // 1. Inspect with WatchBeam's own ApkInspector
-            val meta = ApkInspector.inspectZipOnly(outApk, spec.name)
-            assertTrue("ApkInspector must accept generated APK: ${meta.validationError}", meta.isValidApk)
-            assertTrue("Generated APK must be detected as WFF watch face", meta.isWatchFaceFormat)
-
-            // 2. Verify resources.arsc is uncompressed (STORED) and validate watchface.xml against WFF v2 XSD
-            val wffXsd = File("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/14a28643-db34-47e0-88ce-a7e0e335f7c3/scratch/wff-spec/third_party/wff/specification/documents/2/watchFaceElement.xsd")
-            ZipFile(outApk).use { zf ->
-                val arsc = zf.getEntry("resources.arsc")
-                assertEquals(java.util.zip.ZipEntry.STORED, arsc.method)
-                val xml = zf.getInputStream(zf.getEntry("res/raw/watchface.xml")).bufferedReader().readText()
-                assertTrue(xml.contains("<WatchFace width=\"450\" height=\"450\" clipShape=\"CIRCLE\">"))
-                if (wffXsd.exists()) {
-                    val xmlTmp = File(tempFolder.root, "${spec.id}_watchface.xml").apply { writeText(xml) }
-                    val factory = javax.xml.validation.SchemaFactory.newInstance(javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI)
-                    val schema = factory.newSchema(wffXsd)
-                    schema.newValidator().validate(javax.xml.transform.stream.StreamSource(xmlTmp))
-                }
-            }
-
-            // 3. Verify with real Google Android SDK tools when present on build host
-            if (aapt2.exists()) {
-                val (code, out) = runTool(aapt2.absolutePath, "dump", "badging", outApk.absolutePath)
-                assertEquals("aapt2 dump badging failed for ${spec.name}:\n$out", 0, code)
-                assertTrue("Expected package ${spec.packageName} in:\n$out", out.contains("package: name='${spec.packageName}'"))
-                assertTrue("Expected versionCode='${spec.versionCode}' in:\n$out", out.contains("versionCode='${spec.versionCode}'"))
-                assertTrue("Expected application-label:'${spec.name}' in:\n$out", out.contains("application-label:'${spec.name}'"))
-                assertTrue("Expected WFF version 2 property in:\n$out", out.contains("com.google.wear.watchface.format.version' value='2'"))
-            }
-
-            if (apksigner.exists()) {
-                val (code, out) = runTool(apksigner.absolutePath, "verify", "--verbose", "--min-sdk-version", "26", outApk.absolutePath)
-                assertEquals("apksigner verify failed for ${spec.name}:\n$out", 0, code)
-                assertTrue("Expected v2 verified:\n$out", out.contains("Verified using v2 scheme (APK Signature Scheme v2): true"))
-                assertTrue("Expected v3 verified:\n$out", out.contains("Verified using v3 scheme (APK Signature Scheme v3): true"))
-            }
-
-            if (zipalign.exists()) {
-                val (code, out) = runTool(zipalign.absolutePath, "-c", "-v", "4", outApk.absolutePath)
-                assertEquals("zipalign -c -v 4 failed for ${spec.name}:\n$out", 0, code)
-            }
+            verifyCompiledSpecApk(templateFile, identity, assets, spec)
         }
     }
 
     @Test
-    fun draftStore_roundTripsAllStudioSpecFieldsCleanly() {
+    fun draftStore_roundTripsAllStudioSpecFieldsAndLegacyV1DraftsCleanly() {
         val spec = WatchFaceSpec(
             id = "joemid01",
             name = "Joe | Night \\ Pro",
@@ -209,19 +223,41 @@ class WatchFaceStudioEndToEndTest {
             backdropStyle = BackdropStyle.CUSTOM_PHOTO,
             customPhotoPath = "/data/user/0/com.joe.watchbeam/files/photo.img",
             bgDimPercent = 45,
-            dialStyle = DialStyle.SPORT_CHRONO,
+            dialStyle = DialStyle.COMPASS_BEZEL,
             accentColorHex = "#38BDF8",
             timeColorHex = "#FDE68A",
             showDate = true,
-            showBatteryArc = false,
+            showBatteryArc = true,
             showSteps = true,
             showHeartRate = true,
-            showComplications = true
+            showComplications = true,
+            clockFontStyle = ClockFontStyle.TACTICAL_MONO,
+            handStyle = HandStyle.DIVER_LUMINOUS,
+            outerRingMode = OuterRingMode.DUAL_SPLIT,
+            dateFormatStyle = DateFormatStyle.SHORT_NUMERIC,
+            showWeather = true,
+            showDistanceKm = true,
+            showBatteryText = true,
+            customSignature = "JOE | PRO",
+            leftComplication = ComplicationPreset.TERRANAV_COMPASS,
+            rightComplication = ComplicationPreset.TERRANAV_GPS
         )
         val raw = WatchFaceDraftStore.serialize(listOf(spec))
         val restored = WatchFaceDraftStore.deserialize(raw)
         assertEquals(1, restored.size)
         assertEquals(spec, restored.first())
+
+        // Legacy v1 (18-column) draft must still load cleanly with sensible defaults
+        val legacyLine = listOf(
+            "legacy01", "Legacy Face", "2", "DIGITAL", "1", "1", "1",
+            "DEEP_SPACE", "", "35", "CLASSIC_TICKS", "#F59E0B", "#FFFFFF",
+            "1", "0", "1", "0", "1"
+        ).joinToString("|")
+        val legacyRestored = WatchFaceDraftStore.deserialize(legacyLine)
+        assertEquals(1, legacyRestored.size)
+        assertEquals("Legacy Face", legacyRestored.first().name)
+        assertEquals(OuterRingMode.NONE, legacyRestored.first().outerRingMode)
+        assertEquals(ClockFontStyle.BOLD_MODERN, legacyRestored.first().clockFontStyle)
     }
 
     @Test
@@ -264,8 +300,8 @@ class WatchFaceStudioEndToEndTest {
 
         assertTrue(outApk.exists() && outApk.length() > 10_000)
 
-        // Verify edited XML + replaced drawable + valid WFF v2 XSD
-        val wffXsd = File("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/14a28643-db34-47e0-88ce-a7e0e335f7c3/scratch/wff-spec/third_party/wff/specification/documents/2/watchFaceElement.xsd")
+        // Verify edited XML + replaced drawable + valid WFF v2 XSD 1.1
+        val wffXsd = File("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/14a28643-db34-47e0-88ce-a7e0e335f7c3/scratch/wff-spec/third_party/wff/specification/documents/2/watchface.xsd")
         ZipFile(outApk).use { zf ->
             val xml = zf.getInputStream(zf.getEntry("res/raw/watchface.xml")).bufferedReader().readText()
             assertTrue("Edited accent color should be persisted", xml.contains("#22C55E"))
@@ -274,8 +310,7 @@ class WatchFaceStudioEndToEndTest {
             assertEquals(replacementPng.size, bgBytes.size)
             if (wffXsd.exists()) {
                 val xmlTmp = File(tempFolder.root, "edited_solar_watchface.xml").apply { writeText(xml) }
-                val factory = javax.xml.validation.SchemaFactory.newInstance(javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI)
-                factory.newSchema(wffXsd).newValidator().validate(javax.xml.transform.stream.StreamSource(xmlTmp))
+                validateWithWffXsd11(wffXsd, xmlTmp, "SolarEdited")
             }
         }
 
@@ -305,5 +340,15 @@ class WatchFaceStudioEndToEndTest {
 
         // Verify malformed XML is rejected cleanly before repacking
         assertTrue(WffApkEditor.validateXmlWellFormed("<WatchFace><unclosed>").isFailure)
+    }
+
+    private fun validateWithWffXsd11(xsdFile: File, xmlFile: File, label: String) {
+        val (code, out) = runTool(
+            "python3", "-c",
+            "import sys, xmlschema; xmlschema.XMLSchema11(sys.argv[1]).validate(sys.argv[2])",
+            xsdFile.absolutePath,
+            xmlFile.absolutePath
+        )
+        assertEquals("Official WFF v2 XSD 1.1 validation failed for $label:\n$out", 0, code)
     }
 }

@@ -9,13 +9,32 @@ enum class ClockStyle(val label: String) {
     HYBRID("Hybrid")
 }
 
+enum class ClockFontStyle(val label: String) {
+    BOLD_MODERN("Bold Modern"),
+    TACTICAL_MONO("Tactical Mono"),
+    THIN_ELEGANT("Thin Elegant"),
+    GIANT_CENTER("Giant Display")
+}
+
+enum class HandStyle(val label: String) {
+    CLASSIC_SWORD("Classic Sword"),
+    DAUPHINE_LUXURY("Dauphine"),
+    DIVER_LUMINOUS("Diver Lume"),
+    MINIMAL_BATON("Minimal Baton"),
+    SKELETON_SPORT("Skeleton Sport")
+}
+
 enum class BackdropStyle(val label: String) {
     DEEP_SPACE("Deep Space"),
-    MIDNIGHT_BLACK("Midnight Black"),
+    MIDNIGHT_BLACK("AMOLED Black"),
     EMERALD_NEBULA("Emerald Nebula"),
     SOLAR_EMBER("Solar Ember"),
     OCEAN_DEPTH("Ocean Depth"),
     TITANIUM_RADIAL("Brushed Titanium"),
+    CARBON_FIBER("Carbon Fiber"),
+    SUNBURST_BLUE("Sunburst Blue"),
+    CYBER_GRID("Cyber Grid"),
+    SUNSET_HORIZON("Sunset Horizon"),
     CUSTOM_PHOTO("My Photo")
 }
 
@@ -23,8 +42,54 @@ enum class DialStyle(val label: String) {
     NONE("Clean"),
     MINIMAL_DOTS("Minimal Dots"),
     CLASSIC_TICKS("Classic Ticks"),
-    CARDINAL_NUMERALS("12·3·6·9 Dial"),
-    SPORT_CHRONO("Sport Chrono")
+    CARDINAL_NUMERALS("12·3·6·9"),
+    SPORT_CHRONO("Sport Chrono"),
+    ROMAN_NUMERALS("Roman XII"),
+    FULL_NUMERALS("Full 1–12"),
+    COMPASS_BEZEL("Compass Ring"),
+    DIVER_BEZEL("Diver Bezel")
+}
+
+enum class OuterRingMode(val label: String) {
+    NONE("No Ring"),
+    BATTERY_ARC("Battery Arc"),
+    STEPS_ARC("Steps Goal Arc"),
+    DUAL_SPLIT("Battery + Steps"),
+    ACCENT_RIM("Accent Rim")
+}
+
+enum class DateFormatStyle(val label: String) {
+    DAY_DATE_MONTH("SUN 27 DEC"),
+    SHORT_NUMERIC("27 / 12"),
+    MONTH_DAY("DEC 27")
+}
+
+enum class ComplicationPreset(
+    val label: String,
+    val systemProvider: String,
+    val primaryProviderComponent: String? = null,
+    val primaryProviderType: String = "SHORT_TEXT",
+    val previewSample: String
+) {
+    STEPS("Steps", "STEP_COUNT", null, "SHORT_TEXT", "6.4k"),
+    BATTERY("Battery", "WATCH_BATTERY", null, "SHORT_TEXT", "88%"),
+    DATE("Date", "DAY_AND_DATE", null, "SHORT_TEXT", "27 DEC"),
+    SUNRISE("Sun", "SUNRISE_SUNSET", null, "SHORT_TEXT", "06:12"),
+    WORLD_CLOCK("World", "WORLD_CLOCK", null, "SHORT_TEXT", "UTC"),
+    TERRANAV_COMPASS(
+        "Compass",
+        "EMPTY",
+        "com.joe.terranav.sensors/com.joe.terranav.sensors.CompassComplicationService",
+        "SHORT_TEXT",
+        "321° NW"
+    ),
+    TERRANAV_GPS(
+        "GPS/Wx",
+        "EMPTY",
+        "com.joe.terranav.sensors/com.joe.terranav.sensors.GpsWeatherComplicationService",
+        "SHORT_TEXT",
+        "26°C"
+    )
 }
 
 data class WatchFaceSpec(
@@ -45,8 +110,29 @@ data class WatchFaceSpec(
     val showBatteryArc: Boolean = true,
     val showSteps: Boolean = true,
     val showHeartRate: Boolean = false,
-    val showComplications: Boolean = true
+    val showComplications: Boolean = true,
+    // v2.3.0 Expanded Component Builder fields (defaults preserve full backward compatibility!)
+    val clockFontStyle: ClockFontStyle = ClockFontStyle.BOLD_MODERN,
+    val handStyle: HandStyle = HandStyle.CLASSIC_SWORD,
+    val outerRingMode: OuterRingMode = OuterRingMode.BATTERY_ARC,
+    val dateFormatStyle: DateFormatStyle = DateFormatStyle.DAY_DATE_MONTH,
+    val showWeather: Boolean = false,
+    val showDistanceKm: Boolean = false,
+    val showBatteryText: Boolean = false,
+    val customSignature: String = "",
+    val leftComplication: ComplicationPreset = ComplicationPreset.STEPS,
+    val rightComplication: ComplicationPreset = ComplicationPreset.BATTERY
 ) {
+    /**
+     * Effective outer ring mode (keeps legacy `showBatteryArc = false` callers working seamlessly).
+     */
+    val effectiveOuterRing: OuterRingMode
+        get() = if (!showBatteryArc && outerRingMode == OuterRingMode.BATTERY_ARC) {
+            OuterRingMode.NONE
+        } else {
+            outerRingMode
+        }
+
     /**
      * Deterministic, valid Android package ID unique to this watch face design.
      * Always matches `com.joe.watchbeam.wf.<slug>` so multiple custom faces install side-by-side.
@@ -71,7 +157,140 @@ data class WatchFaceSpec(
             "Warm Gold" to "#FDE68A",
             "Sky Tint" to "#BAE6FD",
             "Mint Glow" to "#D9F99D",
-            "Lavender" to "#F5D0FE"
+            "Lavender" to "#F5D0FE",
+            "Crimson Glow" to "#FCA5A5"
+        )
+
+        val STARTER_TEMPLATES: List<Pair<String, WatchFaceSpec>> = listOf(
+            "Tactical HUD" to WatchFaceSpec(
+                id = idFromName("Tactical HUD"),
+                name = "Tactical HUD",
+                clockStyle = ClockStyle.HYBRID,
+                clockFontStyle = ClockFontStyle.TACTICAL_MONO,
+                handStyle = HandStyle.DIVER_LUMINOUS,
+                use24Hour = true,
+                showSeconds = true,
+                sweepSeconds = true,
+                backdropStyle = BackdropStyle.CARBON_FIBER,
+                bgDimPercent = 20,
+                dialStyle = DialStyle.COMPASS_BEZEL,
+                outerRingMode = OuterRingMode.DUAL_SPLIT,
+                accentColorHex = "#F59E0B",
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                showBatteryArc = true,
+                showWeather = true,
+                showSteps = true,
+                showDistanceKm = true,
+                showHeartRate = true,
+                showBatteryText = true,
+                showComplications = true,
+                leftComplication = ComplicationPreset.TERRANAV_COMPASS,
+                rightComplication = ComplicationPreset.TERRANAV_GPS
+            ),
+            "Luxury Dress" to WatchFaceSpec(
+                id = idFromName("Luxury Dress"),
+                name = "Luxury Dress",
+                clockStyle = ClockStyle.ANALOG,
+                clockFontStyle = ClockFontStyle.THIN_ELEGANT,
+                handStyle = HandStyle.DAUPHINE_LUXURY,
+                use24Hour = false,
+                showSeconds = true,
+                sweepSeconds = true,
+                backdropStyle = BackdropStyle.SUNBURST_BLUE,
+                bgDimPercent = 15,
+                dialStyle = DialStyle.ROMAN_NUMERALS,
+                outerRingMode = OuterRingMode.ACCENT_RIM,
+                accentColorHex = "#F59E0B",
+                timeColorHex = "#FDE68A",
+                showDate = true,
+                dateFormatStyle = DateFormatStyle.MONTH_DAY,
+                showBatteryArc = false,
+                showWeather = false,
+                showSteps = false,
+                showDistanceKm = false,
+                showHeartRate = false,
+                showBatteryText = false,
+                customSignature = "CHRONOMETRE",
+                showComplications = false
+            ),
+            "Sport Chrono" to WatchFaceSpec(
+                id = idFromName("Sport Chrono"),
+                name = "Sport Chrono",
+                clockStyle = ClockStyle.HYBRID,
+                clockFontStyle = ClockFontStyle.BOLD_MODERN,
+                handStyle = HandStyle.SKELETON_SPORT,
+                use24Hour = true,
+                showSeconds = true,
+                sweepSeconds = true,
+                backdropStyle = BackdropStyle.TITANIUM_RADIAL,
+                bgDimPercent = 25,
+                dialStyle = DialStyle.SPORT_CHRONO,
+                outerRingMode = OuterRingMode.STEPS_ARC,
+                accentColorHex = "#EF4444",
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                showBatteryArc = true,
+                showWeather = false,
+                showSteps = true,
+                showDistanceKm = true,
+                showHeartRate = true,
+                showBatteryText = true,
+                showComplications = true,
+                leftComplication = ComplicationPreset.STEPS,
+                rightComplication = ComplicationPreset.BATTERY
+            ),
+            "Neon Cyber" to WatchFaceSpec(
+                id = idFromName("Neon Cyber"),
+                name = "Neon Cyber",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.GIANT_CENTER,
+                handStyle = HandStyle.MINIMAL_BATON,
+                use24Hour = true,
+                showSeconds = true,
+                sweepSeconds = true,
+                backdropStyle = BackdropStyle.CYBER_GRID,
+                bgDimPercent = 20,
+                dialStyle = DialStyle.MINIMAL_DOTS,
+                outerRingMode = OuterRingMode.DUAL_SPLIT,
+                accentColorHex = "#38BDF8",
+                timeColorHex = "#BAE6FD",
+                showDate = true,
+                showBatteryArc = true,
+                showWeather = true,
+                showSteps = true,
+                showDistanceKm = true,
+                showHeartRate = true,
+                showBatteryText = true,
+                showComplications = true,
+                leftComplication = ComplicationPreset.STEPS,
+                rightComplication = ComplicationPreset.BATTERY
+            ),
+            "Minimal AMOLED" to WatchFaceSpec(
+                id = idFromName("Minimal AMOLED"),
+                name = "Minimal AMOLED",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.THIN_ELEGANT,
+                handStyle = HandStyle.MINIMAL_BATON,
+                use24Hour = false,
+                showSeconds = false,
+                sweepSeconds = false,
+                backdropStyle = BackdropStyle.MIDNIGHT_BLACK,
+                bgDimPercent = 0,
+                dialStyle = DialStyle.NONE,
+                outerRingMode = OuterRingMode.BATTERY_ARC,
+                accentColorHex = "#22C55E",
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                dateFormatStyle = DateFormatStyle.DAY_DATE_MONTH,
+                showBatteryArc = true,
+                showWeather = true,
+                showSteps = true,
+                showDistanceKm = false,
+                showHeartRate = false,
+                showBatteryText = true,
+                showComplications = false
+            )
         )
 
         fun sanitizeId(raw: String): String {
@@ -95,7 +314,7 @@ data class WatchFaceSpec(
 
 /**
  * Persists custom watch face drafts in SharedPreferences using a pure-Kotlin format
- * (no Android org.json stubs required in JVM unit tests).
+ * (100% backward-compatible with v1 18-column drafts and v2.3.0 28-column component drafts).
  */
 class WatchFaceDraftStore(context: Context) {
 
@@ -148,7 +367,18 @@ class WatchFaceDraftStore(context: Context) {
                     if (s.showBatteryArc) "1" else "0",
                     if (s.showSteps) "1" else "0",
                     if (s.showHeartRate) "1" else "0",
-                    if (s.showComplications) "1" else "0"
+                    if (s.showComplications) "1" else "0",
+                    // v2.3.0 extended columns (18..27)
+                    s.clockFontStyle.name,
+                    s.handStyle.name,
+                    s.outerRingMode.name,
+                    s.dateFormatStyle.name,
+                    if (s.showWeather) "1" else "0",
+                    if (s.showDistanceKm) "1" else "0",
+                    if (s.showBatteryText) "1" else "0",
+                    esc(s.customSignature),
+                    s.leftComplication.name,
+                    s.rightComplication.name
                 ).joinToString("|")
             }
         }
@@ -161,6 +391,10 @@ class WatchFaceDraftStore(context: Context) {
                     val c = line.split('|')
                     if (c.size < 18) return@mapNotNull null
                     runCatching {
+                        val legacyBatArc = c[14] == "1"
+                        val outerRing = c.getOrNull(20)?.let {
+                            runCatching { OuterRingMode.valueOf(it) }.getOrNull()
+                        } ?: if (legacyBatArc) OuterRingMode.BATTERY_ARC else OuterRingMode.NONE
                         WatchFaceSpec(
                             id = unesc(c[0]),
                             name = unesc(c[1]),
@@ -169,17 +403,27 @@ class WatchFaceDraftStore(context: Context) {
                             use24Hour = c[4] == "1",
                             showSeconds = c[5] == "1",
                             sweepSeconds = c[6] == "1",
-                            backdropStyle = BackdropStyle.valueOf(c[7]),
+                            backdropStyle = runCatching { BackdropStyle.valueOf(c[7]) }.getOrDefault(BackdropStyle.DEEP_SPACE),
                             customPhotoPath = unesc(c[8]).ifBlank { null },
                             bgDimPercent = c[9].toIntOrNull()?.coerceIn(0, 85) ?: 35,
-                            dialStyle = DialStyle.valueOf(c[10]),
+                            dialStyle = runCatching { DialStyle.valueOf(c[10]) }.getOrDefault(DialStyle.CLASSIC_TICKS),
                             accentColorHex = unesc(c[11]).ifBlank { "#F59E0B" },
                             timeColorHex = unesc(c[12]).ifBlank { "#FFFFFF" },
                             showDate = c[13] == "1",
-                            showBatteryArc = c[14] == "1",
+                            showBatteryArc = legacyBatArc,
                             showSteps = c[15] == "1",
                             showHeartRate = c[16] == "1",
-                            showComplications = c[17] == "1"
+                            showComplications = c[17] == "1",
+                            clockFontStyle = c.getOrNull(18)?.let { runCatching { ClockFontStyle.valueOf(it) }.getOrNull() } ?: ClockFontStyle.BOLD_MODERN,
+                            handStyle = c.getOrNull(19)?.let { runCatching { HandStyle.valueOf(it) }.getOrNull() } ?: HandStyle.CLASSIC_SWORD,
+                            outerRingMode = outerRing,
+                            dateFormatStyle = c.getOrNull(21)?.let { runCatching { DateFormatStyle.valueOf(it) }.getOrNull() } ?: DateFormatStyle.DAY_DATE_MONTH,
+                            showWeather = c.getOrNull(22) == "1",
+                            showDistanceKm = c.getOrNull(23) == "1",
+                            showBatteryText = c.getOrNull(24) == "1",
+                            customSignature = c.getOrNull(25)?.let { unesc(it) }.orEmpty(),
+                            leftComplication = c.getOrNull(26)?.let { runCatching { ComplicationPreset.valueOf(it) }.getOrNull() } ?: ComplicationPreset.STEPS,
+                            rightComplication = c.getOrNull(27)?.let { runCatching { ComplicationPreset.valueOf(it) }.getOrNull() } ?: ComplicationPreset.BATTERY
                         )
                     }.getOrNull()
                 }
