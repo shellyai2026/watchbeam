@@ -1,0 +1,15 @@
+# Signing keystores and credentials (NEVER commit!)
+*.keystore
+*.jks
+*.p12
+*.pem
+local.properties
+
+# Gradle & IDE build outputs
+.gradle/
+.idea/
+*.iml
+**/build/
+watchbeam-app/dist/
+*.idsig
+.DS_Store

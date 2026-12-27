@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>WatchBeam Live Runner</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 14px 14px 28px;
+    background: #0B101B; color: #F1F5F9;
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    font-size: 14px; line-height: 1.4;
+  }
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; color: #94A3B8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card {
+    background: #131B2E; border: 1px solid #24304A; border-radius: 16px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-primary {
+    flex: 1; padding: 12px 14px; border-radius: 24px;
+    border: 1.5px solid #38BDF8; background: #16263F; color: #7DD3FC;
+    font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .btn-primary:active { opacity: 0.85; transform: scale(0.99); }
+  .btn-beam {
+    width: 100%; padding: 13px 16px; border-radius: 26px; margin-top: 10px;
+    border: none; background: #38BDF8; color: #061322;
+    font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+  .btn-beam:disabled { opacity: 0.35; }
+  .btn-beam:active:not(:disabled) { opacity: 0.88; }
+  .tip { font-size: 11.5px; color: #94A3B8; margin-top: 8px; }
+  .watch-wrap { display: flex; flex-direction: column; align-items: center; }
+  .bezel {
+    position: relative; width: 100%; max-width: 310px; aspect-ratio: 1 / 1;
+    border-radius: 50%; padding: 10px;
+    background: radial-gradient(circle at 30% 25%, #2D3748, #0D1117 75%);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.65), inset 0 0 0 2px #334155;
+  }
+  canvas { width: 100%; height: 100%; border-radius: 50%; background: #000; display: block; }
+  .empty {
+    position: absolute; inset: 12px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; pointer-events: none;
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; opacity: 0.8; }
+  .empty-main { font-weight: 700; font-size: 14px; color: #E2E8F0; }
+  .empty-sub { font-size: 11.5px; color: #94A3B8; margin-top: 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
+    padding: 7px 11px; border-radius: 10px; border: 1px solid #2D3B59;
+    background: #1B263F; color: #E2E8F0; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize;
+  }
+  .pill.active { background: #38BDF8; color: #061322; border-color: #38BDF8; }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    background: #1E293B; color: #94A3B8; white-space: nowrap;
+  }
+  .badge.ok { background: rgba(34,197,94,0.18); color: #4ADE80; }
+  .badge.err { background: rgba(239,68,68,0.2); color: #F87171; }
+  .badge.warn { background: rgba(245,158,11,0.2); color: #FBBF24; }
+  .meta { font-size: 12px; color: #94A3B8; }
+  .issues { margin: 8px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid #24304A; font-size: 12px; }
+  .issues li { margin-bottom: 5px; }
+  .issues li.err { color: #FCA5A5; }
+  .issues li.warn { color: #FCD34D; }
+  .slider-row { margin-top: 10px; }
+  .slider-hdr { display: flex; justify-content: space-between; font-size: 12px; color: #94A3B8; margin-bottom: 3px; }
+  .slider-hdr b { color: #F1F5F9; font-family: ui-monospace, monospace; }
+  input[type=range] { width: 100%; accent-color: #38BDF8; }
+  .cfg-group { margin-bottom: 10px; }
+  .cfg-group:last-child { margin-bottom: 0; }
+  .cfg-label { font-size: 12px; font-weight: 600; color: #CBD5E1; margin-bottom: 6px; text-transform: capitalize; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.4); display: inline-block; }
+  .hidden { display: none !important; }
+  .clock-readout { font-family: ui-monospace, monospace; font-size: 12.5px; color: #7DD3FC; margin-left: auto; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <button id="btnBack" class="pill" type="button">← Back</button>
+      <div style="min-width:0;">
+        <div class="title">Live 60 FPS Preview</div>
+        <div id="subtitle" class="sub">Built-in Wear OS WFF v2 Runner</div>
+      </div>
+    </div>
+    <button id="btnAod" class="pill" type="button">Interactive</button>
+  </div>
+
+  <!-- Live Watch Bezel Card -->
+  <div class="card watch-wrap">
+    <div class="bezel">
+      <canvas id="watchCanvas" width="450" height="450"></canvas>
+      <div id="emptyOverlay" class="empty">
+        <div class="empty-icon">⌚</div>
+        <div class="empty-main">No Watch Face Loaded</div>
+        <div class="empty-sub">Tap "Choose Watch Face .APK" below to test any Wear OS watch face live at 60 FPS before beaming.</div>
+      </div>
+    </div>
+
+    <div style="width:100%; margin-top:14px;">
+      <div class="row">
+        <button id="btnPlayPause" class="pill" type="button">Pause</button>
+        <button id="btnNow" class="pill active" type="button">Live</button>
+        <button id="btn1010" class="pill" type="button">10:10</button>
+        <button id="btnSpeed" class="pill" type="button">1x</button>
+        <span id="clockReadout" class="clock-readout">--:--:--</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-hdr"><span>Scrub Time of Day</span><b id="scrubLabel">Live</b></div>
+        <input id="timeScrub" type="range" min="0" max="86399" value="36635" />
+      </div>
+    </div>
+  </div>
+
+  <!-- WFF v2 Validation Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>WFF v2 Validation</span>
+      <span id="valBadge" class="badge">Ready</span>
+    </div>
+    <div id="apkMeta" class="meta">Validates watchface.xml structure and drawable references so blank-screen schema errors are caught before beaming.</div>
+    <ul id="valIssues" class="issues hidden"></ul>
+  </div>
+
+  <!-- Dynamic Customize Card -->
+  <div id="cfgCard" class="card hidden">
+    <div class="card-title"><span>Customize Watch Face</span></div>
+    <div id="configPanel"></div>
+  </div>
+
+  <!-- Simulated Sensors Card -->
+  <div class="card">
+    <div class="card-title"><span>Simulated Watch Sensors</span></div>
+    <div class="slider-row" style="margin-top:0">
+      <div class="slider-hdr"><span>Steps</span><b id="valSteps">6,482</b></div>
+      <input id="slSteps" type="range" min="0" max="20000" value="6482" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-hdr"><span>Battery</span><b id="valBat">88%</b></div>
+      <input id="slBat" type="range" min="0" max="100" value="88" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-hdr"><span>Heart Rate</span><b id="valHr">74 BPM</b></div>
+      <input id="slHr" type="range" min="45" max="180" value="74" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-hdr"><span>Wrist Tilt (Gyro X / Y)</span><b id="valGyro">0° / 0°</b></div>
+      <div style="display:flex; gap:10px;">
+        <input id="slGyroX" type="range" min="-45" max="45" value="0" />
+        <input id="slGyroY" type="range" min="-45" max="45" value="0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Picker & Beam Action Card -->
+  <div class="card">
+    <div class="btn-row">
+      <button id="btnPick" class="btn-primary" type="button">Choose Another .APK...</button>
+    </div>
+    <button id="btnBeam" class="btn-beam" type="button" disabled>Use This APK in WatchBeam Install</button>
+    <div class="tip">Instant RAM loading via WebView interception — zero internet or CDN required.</div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("watchCanvas");
+  const g2d = canvas.getContext("2d");
+
+  const state = {
+    doc: null,
+    scene: null,
+    width: 450,
+    height: 450,
+    drawables: new Map(),
+    configs: [],
+    configValues: {},
+    ambient: false,
+    playing: true,
+    liveTime: true,
+    speed: 1,
+    simSeconds: 10 * 3600 + 10 * 60 + 35,
+    lastFrameMs: performance.now(),
+    steps: 6482,
+    battery: 88,
+    hr: 74,
+    gyroX: 0,
+    gyroY: 0,
+  };
+
+  function validateWffXml(doc, drawables, hasDex) {
+    const issues = [];
+    if (hasDex) {
+      issues.push({
+        level: "warn",
+        msg: "APK contains classes.dex alongside watchface.xml. Wear OS 5/6 WFF watch faces should be resource-only."
+      });
+    }
+    const root = doc.documentElement;
+    if (!root || root.tagName !== "WatchFace") {
+      issues.push({ level: "err", msg: "Root element must be <WatchFace>." });
+      return issues;
+    }
+    const scene = root.querySelector("Scene");
+    if (!scene) {
+      issues.push({ level: "err", msg: "Missing <Scene> inside <WatchFace>." });
+      return issues;
+    }
+    scene.querySelectorAll("ListOption").forEach((el) => {
+      const ch = Array.from(el.children);
+      if (ch.length > 1) {
+        const pid = el.parentElement ? el.parentElement.getAttribute("id") : "?";
+        issues.push({
+          level: "err",
+          msg: `<ListOption id="${el.getAttribute("id")}"> in "${pid}" has ${ch.length} children. WFF v2 XSD allows only 1 child (wrap in a <Group>) — Wear OS 6 renders blank otherwise!`
+        });
+      }
+    });
+    scene.querySelectorAll("BooleanOption").forEach((el) => {
+      const ch = Array.from(el.children);
+      if (ch.length > 1) {
+        const pid = el.parentElement ? el.parentElement.getAttribute("id") : "?";
+        issues.push({
+          level: "err",
+          msg: `<BooleanOption id="${el.getAttribute("id")}"> in "${pid}" has ${ch.length} children. Wrap in a single <Group>.`
+        });
+      }
+    });
+    const missing = new Set();
+    scene.querySelectorAll("[resource]").forEach((el) => {
+      const r = el.getAttribute("resource");
+      if (r && !r.startsWith("[") && !drawables.has(r)) missing.add(r);
+    });
+    missing.forEach((r) => issues.push({ level: "err", msg: `Missing drawable "${r}" referenced in watchface.xml.` }));
+    return issues;
+  }
+
+  function evalExpr(expr, ctx) {
+    if (expr == null) return 0;
+    let s = String(expr).trim();
+    s = s.replace(/\[([A-Za-z0-9_.-]+)\]/g, (_, tok) => {
+      if (tok.startsWith("CONFIGURATION.")) {
+        const parts = tok.split(".");
+        const val = ctx.getConfigVal(parts[1], parts.length > 2 ? parseInt(parts[2], 10) : null);
+        return typeof val === "string" ? JSON.stringify(val) : String(val ?? 0);
+      }
+      if (tok.startsWith("COMPLICATION.")) {
+        const k = tok.slice(13);
+        if (k === "RANGED_VALUE_VALUE") return String(ctx.compassHeading);
+        if (k === "TEXT") return JSON.stringify(ctx.compText);
+        if (k === "TITLE") return JSON.stringify(ctx.compTitle);
+        return "0";
+      }
+      if (Object.prototype.hasOwnProperty.call(ctx.vars, tok)) {
+        const v = ctx.vars[tok];
+        return typeof v === "string" ? JSON.stringify(v) : String(v);
+      }
+      return "0";
+    });
+    try {
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const sin = Math.sin, cos = Math.cos, abs = Math.abs, floor = Math.floor, ceil = Math.ceil, round = Math.round, min = Math.min, max = Math.max;
+      const numberFormat = (fmt, val) => Number(val || 0).toFixed((String(fmt).split(".")[1] || "").length);
+      if (/\b(window|document|globalThis|eval|Function|fetch|import|constructor|prototype|__proto__)\b/.test(s)) return 0;
+      return new Function("clamp","sin","cos","abs","floor","ceil","round","min","max","numberFormat",`"use strict"; return (${s});`)(clamp,sin,cos,abs,floor,ceil,round,min,max,numberFormat);
+    } catch { return 0; }
+  }
+
+  function resolveColor(colStr, ctx) {
+    if (!colStr) return "#FFFFFF";
+    let c = colStr.trim();
+    if (c.startsWith("[CONFIGURATION.")) {
+      const m = c.match(/^\[CONFIGURATION\.([^.\]]+)(?:\.(\d+))?\]$/);
+      if (m) c = ctx.getConfigVal(m[1], m[2] != null ? parseInt(m[2], 10) : 0) || "#FFFFFF";
+    }
+    if (/^#[0-9a-fA-F]{8}$/.test(c)) {
+      const a = parseInt(c.slice(1, 3), 16) / 255;
+      const r = parseInt(c.slice(3, 5), 16);
+      const g = parseInt(c.slice(5, 7), 16);
+      const b = parseInt(c.slice(7, 9), 16);
+      return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+    }
+    return c;
+  }
+
+  function parseUserConfigurations(doc) {
+    const configs = [], values = {};
+    const uc = doc.querySelector("UserConfigurations");
+    if (!uc) return { configs, values };
+    for (const el of Array.from(uc.children)) {
+      const tag = el.tagName, id = el.getAttribute("id");
+      const label = (el.getAttribute("displayName") || id || "").replace(/_label$/i, "").replace(/_/g, " ");
+      const def = el.getAttribute("defaultValue") || "";
+      if (tag === "ListConfiguration") {
+        const options = Array.from(el.querySelectorAll("ListOption")).map(o => ({
+          id: o.getAttribute("id"),
+          label: (o.getAttribute("displayName") || o.getAttribute("id")).replace(/_label$/i, "").replace(/_/g, " "),
+        }));
+        configs.push({ type: "list", id, label, options });
+        values[id] = def || (options[0] ? options[0].id : "");
+      } else if (tag === "ColorConfiguration") {
+        const options = Array.from(el.querySelectorAll("ColorOption")).map(o => ({
+          id: o.getAttribute("id"),
+          label: (o.getAttribute("displayName") || o.getAttribute("id")).replace(/^theme_/i, "").replace(/_/g, " "),
+          colors: (o.getAttribute("colors") || "").trim().split(/\s+/).filter(Boolean),
+        }));
+        configs.push({ type: "color", id, label, options });
+        values[id] = def || (options[0] ? options[0].id : "");
+      } else if (tag === "BooleanConfiguration") {
+        configs.push({ type: "boolean", id, label });
+        values[id] = (def || "TRUE").toUpperCase();
+      }
+    }
+    return { configs, values };
+  }
+
+  function renderConfigUI() {
+    const card = document.getElementById("cfgCard");
+    const panel = document.getElementById("configPanel");
+    if (!state.configs.length) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+    panel.innerHTML = "";
+    for (const cfg of state.configs) {
+      const grp = document.createElement("div");
+      grp.className = "cfg-group";
+      const lbl = document.createElement("div");
+      lbl.className = "cfg-label";
+      lbl.textContent = cfg.label;
+      grp.appendChild(lbl);
+      const row = document.createElement("div");
+      row.className = "row";
+      if (cfg.type === "boolean") {
+        const b = document.createElement("button");
+        b.type = "button";
+        const on = state.configValues[cfg.id] === "TRUE";
+        b.className = "pill" + (on ? " active" : "");
+        b.textContent = on ? "Enabled" : "Disabled";
+        b.onclick = () => { state.configValues[cfg.id] = on ? "FALSE" : "TRUE"; renderConfigUI(); };
+        row.appendChild(b);
+      } else {
+        for (const opt of cfg.options) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "pill" + (state.configValues[cfg.id] === opt.id ? " active" : "");
+          if (cfg.type === "color" && opt.colors && opt.colors[0]) {
+            const d = document.createElement("span");
+            d.className = "dot";
+            d.style.background = opt.colors[0];
+            b.appendChild(d);
+          }
+          b.appendChild(document.createTextNode(opt.label));
+          b.onclick = () => { state.configValues[cfg.id] = opt.id; renderConfigUI(); };
+          row.appendChild(b);
+        }
+      }
+      grp.appendChild(row);
+      panel.appendChild(grp);
+    }
+  }
+
+  function getDirect(el, tag) { return Array.from(el.children).filter(c => c.tagName === tag); }
+
+  function applyModifiers(el, props, ctx) {
+    for (const ch of Array.from(el.children)) {
+      if (ch.tagName === "Transform") {
+        const v = Number(evalExpr(ch.getAttribute("value"), ctx));
+        if (!Number.isNaN(v)) props[ch.getAttribute("target")] = v;
+      } else if (ch.tagName === "Gyro") {
+        if (ch.getAttribute("x")) props.x += Number(evalExpr(ch.getAttribute("x"), ctx)) || 0;
+        if (ch.getAttribute("y")) props.y += Number(evalExpr(ch.getAttribute("y"), ctx)) || 0;
+        if (ch.getAttribute("angle")) props.angle += Number(evalExpr(ch.getAttribute("angle"), ctx)) || 0;
+      } else if (ch.tagName === "Variant" && state.ambient && ch.getAttribute("mode") === "AMBIENT") {
+        const v = Number(ch.getAttribute("value"));
+        if (!Number.isNaN(v)) props[ch.getAttribute("target")] = v;
+      }
+    }
+  }
+
+  function drawRoundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    if (g2d.roundRect) { g2d.roundRect(x, y, w, h, r); return; }
+    g2d.moveTo(x + r, y);
+    g2d.arcTo(x + w, y, x + w, y + h, r);
+    g2d.arcTo(x + w, y + h, x, y + h, r);
+    g2d.arcTo(x, y + h, x, y, r);
+    g2d.arcTo(x, y, x + w, y, r);
+    g2d.closePath();
+  }
+
+  function renderNode(el, ctx) {
+    const tag = el.tagName;
+    if (tag === "ListConfiguration") {
+      const sel = state.configValues[el.getAttribute("id")];
+      const opt = Array.from(el.children).find(c => c.tagName === "ListOption" && c.getAttribute("id") === sel) || el.children[0];
+      if (opt) Array.from(opt.children).forEach(ch => renderNode(ch, ctx));
+      return;
+    }
+    if (tag === "BooleanConfiguration") {
+      const sel = state.configValues[el.getAttribute("id")] || "TRUE";
+      const opt = Array.from(el.children).find(c => c.tagName === "BooleanOption" && c.getAttribute("id") === sel);
+      if (opt) Array.from(opt.children).forEach(ch => renderNode(ch, ctx));
+      return;
+    }
+    if (tag === "ComplicationSlot") {
+      const sp = { x: Number(el.getAttribute("x")||0), y: Number(el.getAttribute("y")||0), alpha: Number(el.getAttribute("alpha") ?? 255) };
+      applyModifiers(el, sp, ctx);
+      if (sp.alpha <= 0) return;
+      g2d.save();
+      g2d.globalAlpha *= sp.alpha / 255;
+      g2d.translate(sp.x, sp.y);
+      const comp = Array.from(el.children).find(c => c.tagName === "Complication");
+      if (comp) Array.from(comp.children).forEach(ch => renderNode(ch, ctx));
+      g2d.restore();
+      return;
+    }
+    if (tag === "Condition") {
+      const def = Array.from(el.children).find(c => c.tagName === "Default") || Array.from(el.children).find(c => c.tagName === "Compare");
+      if (def) Array.from(def.children).forEach(ch => renderNode(ch, ctx));
+      return;
+    }
+
+    const props = {
+      x: Number(el.getAttribute("x") || 0),
+      y: Number(el.getAttribute("y") || 0),
+      width: Number(el.getAttribute("width") || 0),
+      height: Number(el.getAttribute("height") || 0),
+      pivotX: Number(el.getAttribute("pivotX") ?? 0.5),
+      pivotY: Number(el.getAttribute("pivotY") ?? 0.5),
+      angle: Number(el.getAttribute("angle") || 0),
+      alpha: Number(el.getAttribute("alpha") ?? 255),
+    };
+    applyModifiers(el, props, ctx);
+    if (props.alpha <= 0) return;
+
+    g2d.save();
+    g2d.globalAlpha *= Math.max(0, Math.min(1, props.alpha / 255));
+    const px = props.x + props.width * props.pivotX;
+    const py = props.y + props.height * props.pivotY;
+    if (props.angle) { g2d.translate(px, py); g2d.rotate(props.angle * Math.PI / 180); g2d.translate(-px, -py); }
+
+    if (tag === "Group") {
+      g2d.translate(props.x, props.y);
+      for (const ch of Array.from(el.children)) {
+        if (!["Transform","Variant","Gyro","Launch","Localization","ScreenReader"].includes(ch.tagName)) renderNode(ch, ctx);
+      }
+    } else if (tag === "PartImage") {
+      const imgEl = getDirect(el, "Image")[0];
+      const img = imgEl ? state.drawables.get(imgEl.getAttribute("resource")) : null;
+      if (img) g2d.drawImage(img, props.x, props.y, props.width, props.height);
+    } else if (tag === "PartDraw") {
+      g2d.translate(props.x, props.y);
+      for (const sh of Array.from(el.children)) {
+        if (!["RoundRectangle","Rectangle","Ellipse","Line"].includes(sh.tagName)) continue;
+        const sp = {
+          x: Number(sh.getAttribute("x")||0), y: Number(sh.getAttribute("y")||0),
+          width: Number(sh.getAttribute("width")||0), height: Number(sh.getAttribute("height")||0),
+          cornerRadiusX: Number(sh.getAttribute("cornerRadiusX")||0),
+        };
+        applyModifiers(sh, sp, ctx);
+        const fillEl = getDirect(sh, "Fill")[0];
+        const strokeEl = getDirect(sh, "Stroke")[0];
+        g2d.beginPath();
+        if (sh.tagName === "RoundRectangle" && sp.width > 0 && sp.height > 0) drawRoundRect(sp.x, sp.y, sp.width, sp.height, sp.cornerRadiusX);
+        else if (sh.tagName === "Rectangle") g2d.rect(sp.x, sp.y, sp.width, sp.height);
+        else if (sh.tagName === "Ellipse") g2d.ellipse(sp.x + sp.width/2, sp.y + sp.height/2, Math.max(0, sp.width/2), Math.max(0, sp.height/2), 0, 0, Math.PI*2);
+        else if (sh.tagName === "Line") { g2d.moveTo(Number(sh.getAttribute("startX")||0), Number(sh.getAttribute("startY")||0)); g2d.lineTo(Number(sh.getAttribute("endX")||0), Number(sh.getAttribute("endY")||0)); }
+        if (fillEl) { g2d.fillStyle = resolveColor(fillEl.getAttribute("color"), ctx); g2d.fill(); }
+        if (strokeEl) { g2d.strokeStyle = resolveColor(strokeEl.getAttribute("color"), ctx); g2d.lineWidth = Number(strokeEl.getAttribute("thickness")||1); g2d.stroke(); }
+      }
+    } else if (tag === "PartText") {
+      const textEl = getDirect(el, "Text")[0];
+      const fontEl = textEl ? getDirect(textEl, "Font")[0] : null;
+      if (fontEl) {
+        const align = (textEl.getAttribute("align") || "CENTER").toUpperCase();
+        const size = Number(fontEl.getAttribute("size") || 16);
+        const w = (fontEl.getAttribute("weight") || "NORMAL").toUpperCase();
+        const fw = w === "BOLD" ? "700" : w === "SEMI_BOLD" ? "600" : "400";
+        let txt = "";
+        const tmpl = getDirect(fontEl, "Template")[0];
+        if (tmpl) {
+          let fmt = "", params = [];
+          for (const n of Array.from(tmpl.childNodes)) {
+            if (n.nodeType === 3) fmt += n.nodeValue;
+            else if (n.nodeType === 1 && n.tagName === "Parameter") params.push(evalExpr(n.getAttribute("expression"), ctx));
+          }
+          let pi = 0;
+          txt = fmt.replace(/%%|%[dsf]/g, m => m === "%%" ? "%" : m === "%d" ? String(Math.round(Number(params[pi++] || 0))) : String(params[pi++] ?? ""));
+        } else txt = fontEl.textContent.trim();
+        g2d.font = `${fw} ${size}px system-ui, Roboto, sans-serif`;
+        g2d.fillStyle = resolveColor(fontEl.getAttribute("color"), ctx);
+        g2d.textBaseline = "middle";
+        g2d.textAlign = align === "START" || align === "LEFT" ? "left" : align === "END" || align === "RIGHT" ? "right" : "center";
+        const tx = g2d.textAlign === "left" ? props.x : g2d.textAlign === "right" ? props.x + props.width : props.x + props.width / 2;
+        g2d.fillText(txt, tx, props.y + props.height / 2, props.width + 6);
+      }
+    } else if (tag === "DigitalClock") {
+      g2d.translate(props.x, props.y);
+      for (const tt of getDirect(el, "TimeText")) {
+        const fontEl = getDirect(tt, "Font")[0];
+        if (!fontEl) continue;
+        const tx = Number(tt.getAttribute("x")||0), ty = Number(tt.getAttribute("y")||0);
+        const tw = Number(tt.getAttribute("width")||props.width), th = Number(tt.getAttribute("height")||props.height);
+        const fmt = tt.getAttribute("format") || "hh:mm";
+        const size = Number(fontEl.getAttribute("size")||22);
+        const pad = n => String(Math.floor(n)).padStart(2, "0");
+        const str = fmt.replace("hh", pad(ctx.vars.HOUR_0_23)).replace("HH", pad(ctx.vars.HOUR_0_23)).replace("mm", pad(ctx.vars.MINUTE)).replace("ss", pad(ctx.vars.SECOND));
+        g2d.font = `700 ${size}px system-ui, Roboto, sans-serif`;
+        g2d.fillStyle = resolveColor(fontEl.getAttribute("color"), ctx);
+        g2d.textBaseline = "middle";
+        g2d.textAlign = "center";
+        g2d.fillText(str, tx + tw / 2, ty + th / 2);
+      }
+    } else if (tag === "AnalogClock") {
+      g2d.translate(props.x, props.y);
+      const secAng = (ctx.vars.SECOND_MILLISECOND / 60) * 360;
+      const minAng = ((ctx.vars.MINUTE + ctx.vars.SECOND_MILLISECOND / 60) / 60) * 360;
+      const hrAng = ((ctx.vars.HOUR_0_11 + ctx.vars.MINUTE / 60) / 12) * 360;
+      for (const hand of Array.from(el.children)) {
+        if (!["HourHand","MinuteHand","SecondHand"].includes(hand.tagName)) continue;
+        const hp = {
+          x: Number(hand.getAttribute("x")||0), y: Number(hand.getAttribute("y")||0),
+          width: Number(hand.getAttribute("width")||0), height: Number(hand.getAttribute("height")||0),
+          pivotX: Number(hand.getAttribute("pivotX") ?? 0.5), pivotY: Number(hand.getAttribute("pivotY") ?? 0.5),
+          alpha: Number(hand.getAttribute("alpha") ?? 255),
+        };
+        applyModifiers(hand, hp, ctx);
+        if (hp.alpha <= 0) continue;
+        const img = state.drawables.get(hand.getAttribute("resource"));
+        if (!img) continue;
+        const ang = hand.tagName === "HourHand" ? hrAng : hand.tagName === "MinuteHand" ? minAng : secAng;
+        g2d.save();
+        g2d.globalAlpha *= Math.max(0, Math.min(1, hp.alpha / 255));
+        g2d.translate(hp.x + hp.width * hp.pivotX, hp.y + hp.height * hp.pivotY);
+        g2d.rotate(ang * Math.PI / 180);
+        g2d.drawImage(img, -hp.width * hp.pivotX, -hp.height * hp.pivotY, hp.width, hp.height);
+        g2d.restore();
+      }
+    }
+    g2d.restore();
+  }
+
+  function buildCtx(nowDate, simSec) {
+    const total = ((simSec % 86400) + 86400) % 86400;
+    const h24 = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sF = total % 60;
+    const days = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+    const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+    return {
+      compassHeading: (sF * 6) % 360, compText: "193° SSW", compTitle: "TRUE NORTH",
+      vars: {
+        HOUR_0_23: h24, HOUR_0_11: h24 % 12, HOUR_1_12: (h24 % 12) || 12,
+        MINUTE: m, MINUTE_SECOND: m + sF / 60, SECOND: Math.floor(sF), SECOND_MILLISECOND: sF,
+        DAY: nowDate.getDate(), DAY_OF_WEEK_S: days[nowDate.getDay()], MONTH_S: months[nowDate.getMonth()],
+        STEP_COUNT: state.steps, BATTERY_PERCENT: state.battery, HEART_RATE: state.hr,
+        ACCELEROMETER_ANGLE_X: state.gyroX, ACCELEROMETER_ANGLE_Y: state.gyroY,
+      },
+      getConfigVal(id, idx) {
+        const cfg = state.configs.find(c => c.id === id);
+        const sel = state.configValues[id];
+        if (!cfg) return sel;
+        if (cfg.type === "color") {
+          const opt = cfg.options.find(o => o.id === sel) || cfg.options[0];
+          return (opt && opt.colors && opt.colors[idx ?? 0]) || "#FFFFFF";
+        }
+        return sel;
+      }
+    };
+  }
+
+  function tick(nowMs) {
+    const dt = Math.min(0.1, (nowMs - state.lastFrameMs) / 1000);
+    state.lastFrameMs = nowMs;
+    const nowDate = new Date();
+    if (state.liveTime && state.playing) {
+      state.simSeconds = nowDate.getHours()*3600 + nowDate.getMinutes()*60 + nowDate.getSeconds() + nowDate.getMilliseconds()/1000;
+    } else if (state.playing) {
+      state.simSeconds = (state.simSeconds + dt * state.speed) % 86400;
+    }
+    const total = ((state.simSeconds % 86400) + 86400) % 86400;
+    const hh = String(Math.floor(total/3600)).padStart(2,"0");
+    const mm = String(Math.floor((total%3600)/60)).padStart(2,"0");
+    const ss = String(Math.floor(total%60)).padStart(2,"0");
+    document.getElementById("clockReadout").textContent = `${hh}:${mm}:${ss}`;
+    if (state.liveTime) {
+      document.getElementById("timeScrub").value = Math.floor(total);
+      document.getElementById("scrubLabel").textContent = "Live";
+    } else {
+      document.getElementById("scrubLabel").textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    if (state.scene) {
+      const ctx = buildCtx(nowDate, state.simSeconds);
+      g2d.save();
+      g2d.clearRect(0, 0, 450, 450);
+      g2d.beginPath();
+      g2d.arc(225, 225, 225, 0, Math.PI * 2);
+      g2d.clip();
+      g2d.fillStyle = state.ambient ? "#000000" : resolveColor(state.scene.getAttribute("backgroundColor") || "#FF000000", ctx);
+      g2d.fillRect(0, 0, 450, 450);
+      const scale = 450 / state.width;
+      if (scale !== 1) g2d.scale(scale, scale);
+      for (const ch of Array.from(state.scene.children)) renderNode(ch, ctx);
+      g2d.restore();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ===== Native Android Bridge Callbacks =====
+  window.onNativeLoading = () => {
+    const badge = document.getElementById("valBadge");
+    badge.textContent = "Loading...";
+    badge.className = "badge";
+    document.getElementById("valIssues").classList.add("hidden");
+  };
+
+  window.onNativeError = (msg) => {
+    const badge = document.getElementById("valBadge");
+    badge.textContent = "Error";
+    badge.className = "badge err";
+    document.getElementById("apkMeta").textContent = String(msg);
+  };
+
+  window.onNativeApkLoaded = async (info) => {
+    const badge = document.getElementById("valBadge");
+    const meta = document.getElementById("apkMeta");
+    const issuesEl = document.getElementById("valIssues");
+    const btnBeam = document.getElementById("btnBeam");
+    issuesEl.innerHTML = "";
+    issuesEl.classList.add("hidden");
+
+    if (!info.hasWatchFaceXml) {
+      state.scene = null;
+      state.configs = [];
+      renderConfigUI();
+      document.getElementById("emptyOverlay").classList.remove("hidden");
+      document.getElementById("subtitle").textContent = `${info.fileName} (${(info.fileSize/1024).toFixed(0)} KB)`;
+      badge.textContent = "Not a WFF Face";
+      badge.className = "badge warn";
+      meta.textContent = `${info.fileName} does not contain res/raw/watchface.xml. Regular Wear OS companion apps (like TerraNav Compass) can still be beamed directly on the Install tab.`;
+      btnBeam.disabled = false;
+      return;
+    }
+
+    try {
+      const resp = await fetch(`/watchface.xml?g=${info.gen}`);
+      const xmlStr = await resp.text();
+      const doc = new DOMParser().parseFromString(xmlStr, "application/xml");
+      if (doc.querySelector("parsererror")) throw new Error("watchface.xml is malformed XML.");
+
+      const drawables = new Map();
+      await Promise.all((info.drawables || []).map(async (name) => {
+        const img = new Image();
+        await new Promise((res) => { img.onload = res; img.onerror = res; img.src = `/drawable/${encodeURIComponent(name)}.png?g=${info.gen}`; });
+        if (img.naturalWidth > 0) drawables.set(name, img);
+      }));
+
+      const issues = validateWffXml(doc, drawables, !!info.hasDex);
+      const errCount = issues.filter(i => i.level === "err").length;
+
+      state.doc = doc;
+      state.scene = doc.querySelector("Scene");
+      state.width = Number(doc.documentElement.getAttribute("width") || 450);
+      state.height = Number(doc.documentElement.getAttribute("height") || 450);
+      state.drawables = drawables;
+      const parsed = parseUserConfigurations(doc);
+      state.configs = parsed.configs;
+      state.configValues = parsed.values;
+
+      document.getElementById("emptyOverlay").classList.add("hidden");
+      document.getElementById("subtitle").textContent = `${info.fileName} (${(info.fileSize/1024).toFixed(0)} KB)`;
+      btnBeam.disabled = false;
+
+      if (errCount === 0 && issues.length === 0) {
+        badge.textContent = "WFF v2 Valid (0 errors)";
+        badge.className = "badge ok";
+      } else if (errCount === 0) {
+        badge.textContent = `WFF v2 Valid (${issues.length} warning${issues.length > 1 ? "s" : ""})`;
+        badge.className = "badge warn";
+      } else {
+        badge.textContent = `${errCount} Schema Error${errCount > 1 ? "s" : ""}`;
+        badge.className = "badge err";
+      }
+      meta.textContent = `${info.fileName} · ${(info.fileSize/1024).toFixed(1)} KB · ${state.width}×${state.height} · ${drawables.size} drawables · ${state.configs.length} options`;
+
+      if (issues.length) {
+        issuesEl.classList.remove("hidden");
+        for (const it of issues) {
+          const li = document.createElement("li");
+          li.className = it.level;
+          li.textContent = (it.level === "err" ? "✖ " : "⚠ ") + it.msg;
+          issuesEl.appendChild(li);
+        }
+      }
+      renderConfigUI();
+    } catch (e) {
+      window.onNativeError(e.message || e);
+    }
+  };
+
+  // ===== Button Wiring =====
+  document.getElementById("btnBack").onclick = () => window.AndroidBridge && window.AndroidBridge.closeRunner();
+  document.getElementById("btnPick").onclick = () => window.AndroidBridge && window.AndroidBridge.pickApk();
+  document.getElementById("btnBeam").onclick = () => window.AndroidBridge && window.AndroidBridge.beamLoadedApk();
+  document.getElementById("btnAod").onclick = (e) => {
+    state.ambient = !state.ambient;
+    e.target.textContent = state.ambient ? "AOD Mode" : "Interactive";
+    e.target.classList.toggle("active", state.ambient);
+  };
+  document.getElementById("btnPlayPause").onclick = (e) => {
+    state.playing = !state.playing;
+    e.target.textContent = state.playing ? "Pause" : "Play";
+  };
+  document.getElementById("btnNow").onclick = (e) => {
+    state.liveTime = true; state.speed = 1; state.playing = true;
+    document.getElementById("btnPlayPause").textContent = "Pause";
+    document.getElementById("btnSpeed").textContent = "1x";
+    e.target.classList.add("active");
+  };
+  document.getElementById("btn1010").onclick = () => {
+    state.liveTime = false;
+    state.simSeconds = 10 * 3600 + 10 * 60 + 35;
+    document.getElementById("btnNow").classList.remove("active");
+    document.getElementById("timeScrub").value = Math.floor(state.simSeconds);
+  };
+  document.getElementById("btnSpeed").onclick = (e) => {
+    const sp = [1, 10, 60, 300];
+    state.liveTime = false;
+    document.getElementById("btnNow").classList.remove("active");
+    state.speed = sp[(sp.indexOf(state.speed) + 1) % sp.length];
+    e.target.textContent = state.speed + "x";
+  };
+  document.getElementById("timeScrub").oninput = (e) => {
+    state.liveTime = false;
+    document.getElementById("btnNow").classList.remove("active");
+    state.simSeconds = Number(e.target.value);
+  };
+  document.getElementById("slSteps").oninput = (e) => {
+    state.steps = Number(e.target.value);
+    document.getElementById("valSteps").textContent = state.steps.toLocaleString();
+  };
+  document.getElementById("slBat").oninput = (e) => {
+    state.battery = Number(e.target.value);
+    document.getElementById("valBat").textContent = state.battery + "%";
+  };
+  document.getElementById("slHr").oninput = (e) => {
+    state.hr = Number(e.target.value);
+    document.getElementById("valHr").textContent = state.hr + " BPM";
+  };
+  const updGyro = () => {
+    state.gyroX = Number(document.getElementById("slGyroX").value);
+    state.gyroY = Number(document.getElementById("slGyroY").value);
+    document.getElementById("valGyro").textContent = `${state.gyroX}° / ${state.gyroY}°`;
+  };
+  document.getElementById("slGyroX").oninput = updGyro;
+  document.getElementById("slGyroY").oninput = updGyro;
+
+  // Signal native side that page DOM & callbacks are ready
+  if (window.AndroidBridge && window.AndroidBridge.onRunnerReady) {
+    window.AndroidBridge.onRunnerReady();
+  }
+})();
+</script>
+</body>
+</html>

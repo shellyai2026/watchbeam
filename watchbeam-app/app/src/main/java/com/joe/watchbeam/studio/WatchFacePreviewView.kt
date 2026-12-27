@@ -1,0 +1,153 @@
+package com.joe.watchbeam.studio
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.util.AttributeSet
+import android.view.View
+import java.util.Calendar
+
+/**
+ * Interactive circular Galaxy Watch8 preview widget that renders the current [WatchFaceSpec]
+ * live at 15 fps (with realistic dark graphite watch bezel and Interactive / AOD mode toggle).
+ */
+class WatchFacePreviewView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    private var spec: WatchFaceSpec = WatchFaceSpec()
+    private var ambientPreview: Boolean = false
+    private var cachedPhotoPath: String? = null
+    private var cachedPhoto: Bitmap? = null
+    private var cachedBg: Bitmap? = null
+    private var cachedDial: Bitmap? = null
+
+    private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 10f
+        color = 0xFF2B3447.toInt()
+    }
+    private val bezelHighlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = 0x5594A3B8
+    }
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (isAttachedToWindow && visibility == VISIBLE) {
+                invalidate()
+                val delayMs = if (spec.clockStyle != ClockStyle.DIGITAL && spec.sweepSeconds && !ambientPreview) {
+                    66L // smooth 15fps sweep
+                } else {
+                    1000L
+                }
+                postDelayed(this, delayMs)
+            }
+        }
+    }
+
+    fun updateSpec(newSpec: WatchFaceSpec) {
+        val bgChanged = newSpec.backdropStyle != spec.backdropStyle ||
+            newSpec.customPhotoPath != spec.customPhotoPath ||
+            newSpec.bgDimPercent != spec.bgDimPercent ||
+            cachedBg == null
+        val dialChanged = newSpec.dialStyle != spec.dialStyle ||
+            newSpec.accentColorHex != spec.accentColorHex ||
+            newSpec.showBatteryArc != spec.showBatteryArc ||
+            cachedDial == null
+
+        spec = newSpec
+
+        if (bgChanged) {
+            if (newSpec.customPhotoPath != cachedPhotoPath) {
+                cachedPhoto?.recycle()
+                cachedPhoto = WatchFaceArtworkRenderer.loadPhotoBitmap(newSpec.customPhotoPath)
+                cachedPhotoPath = newSpec.customPhotoPath
+            }
+            cachedBg?.recycle()
+            val bg = Bitmap.createBitmap(
+                WatchFaceArtworkRenderer.SIZE,
+                WatchFaceArtworkRenderer.SIZE,
+                Bitmap.Config.ARGB_8888
+            )
+            WatchFaceArtworkRenderer.drawBackground(Canvas(bg), newSpec, cachedPhoto)
+            cachedBg = bg
+        }
+
+        if (dialChanged) {
+            cachedDial?.recycle()
+            cachedDial = WatchFaceArtworkRenderer.renderDialOverlayBitmap(newSpec)
+        }
+
+        invalidate()
+    }
+
+    fun setAmbientPreview(ambient: Boolean) {
+        ambientPreview = ambient
+        invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        removeCallbacks(tickRunnable)
+        post(tickRunnable)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(tickRunnable)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val size = w.coerceAtMost((resources.displayMetrics.density * 260).toInt())
+        setMeasuredDimension(size, size)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val side = minOf(width, height).toFloat()
+        if (side <= 0f) return
+
+        val pad = 12f
+        val drawDiameter = side - pad * 2f
+        val scale = drawDiameter / WatchFaceArtworkRenderer.SIZE.toFloat()
+
+        // Watch body outer circle
+        val cx = width / 2f
+        val cy = height / 2f
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        canvas.drawCircle(cx, cy, drawDiameter / 2f + 4f, bodyPaint)
+
+        // Draw 450x450 watch face scaled cleanly into center
+        val cal = Calendar.getInstance()
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minute = cal.get(Calendar.MINUTE)
+        val sec = cal.get(Calendar.SECOND) +
+            if (spec.sweepSeconds) cal.get(Calendar.MILLISECOND) / 1000f else 0f
+
+        canvas.save()
+        canvas.translate(cx - drawDiameter / 2f, cy - drawDiameter / 2f)
+        canvas.scale(scale, scale)
+        WatchFaceArtworkRenderer.drawFullWatchFace(
+            canvas = canvas,
+            spec = spec,
+            bgBitmap = cachedBg,
+            dialBitmap = cachedDial,
+            ambientMode = ambientPreview,
+            hour = hour,
+            minute = minute,
+            second = sec
+        )
+        canvas.restore()
+
+        // Galaxy Watch8 graphite metallic bezel ring
+        canvas.drawCircle(cx, cy, drawDiameter / 2f + 4f, bezelPaint)
+        canvas.drawCircle(cx, cy, drawDiameter / 2f + 9f, bezelHighlight)
+    }
+}

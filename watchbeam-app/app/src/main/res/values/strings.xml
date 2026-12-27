@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WatchBeam</string>
+    <string name="tab_connect">Connect</string>
+    <string name="tab_studio">Studio</string>
+    <string name="tab_install">Install</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_tools">Tools</string>
+    <string name="setup_guide_body">1. On your Galaxy Watch8, connect to the same Wi-Fi (or your phone\'s Mobile Hotspot).\n2. Open Settings → About watch → Software info and tap Software version 7 times.\n3. Go back to Settings → Developer options.\n4. Turn ADB debugging ON, then open Wireless debugging and turn it ON.\n5. First time only: tap Pair new device on the watch, enter the Pairing Port and 6-digit code below, and tap Pair.\n6. Then enter the main IP &amp; Port shown on Wireless debugging and tap Connect.</string>
+</resources>
