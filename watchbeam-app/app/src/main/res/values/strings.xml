@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">WatchBeam</string>
     <string name="tab_connect">Connect</string>
+    <string name="tab_preview">Preview</string>
     <string name="tab_studio">Studio</string>
     <string name="tab_install">Install</string>
     <string name="tab_apps">Apps</string>

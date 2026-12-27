@@ -1805,16 +1805,45 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </ScrollView>
+
+        <!-- ==================== TAB 6: LIVE 60 FPS PREVIEW ==================== -->
+        <FrameLayout
+            android:id="@+id/tabPreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/bg_canvas"
+            android:visibility="gone">
+
+            <WebView
+                android:id="@+id/webPreviewRunner"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
     </FrameLayout>
 
-    <!-- Bottom Navigation -->
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNav"
+    <View
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="1dp"
+        android:background="@color/border_subtle" />
+
+    <!-- Bottom 6-Tab Navigation Bar (Connect · Preview · Studio · Install · Apps · Tools) -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/bottomTabBar"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
         android:background="@color/bg_surface"
-        app:itemIconTint="@color/accent_primary"
-        app:itemTextColor="@color/text_primary"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav_menu" />
+        app:tabGravity="fill"
+        app:tabIconTint="@color/accent_primary"
+        app:tabIndicatorColor="@color/accent_primary"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorGravity="top"
+        app:tabIndicatorHeight="3dp"
+        app:tabInlineLabel="false"
+        app:tabMode="fixed"
+        app:tabPaddingEnd="2dp"
+        app:tabPaddingStart="2dp"
+        app:tabRippleColor="@color/bg_surface_alt"
+        app:tabSelectedTextColor="@color/text_primary"
+        app:tabTextAppearance="@style/TextAppearance.Material3.LabelSmall"
+        app:tabTextColor="@color/text_secondary" />
 </LinearLayout>

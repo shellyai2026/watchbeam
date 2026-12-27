@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.chip.Chip
+import com.google.android.material.tabs.TabLayout
 import com.joe.watchbeam.R
 import com.joe.watchbeam.WatchBeamApp
 import com.joe.watchbeam.adb.InstallHistoryEntry
@@ -32,7 +33,7 @@ import com.joe.watchbeam.discovery.AdbServiceKind
 import com.joe.watchbeam.discovery.AutoReconnectMatcher
 import com.joe.watchbeam.discovery.DiscoveredWatchService
 import com.joe.watchbeam.discovery.WatchDiscoveryManager
-import com.joe.watchbeam.preview.WatchFaceRunnerActivity
+import com.joe.watchbeam.preview.LivePreviewTabController
 import com.joe.watchbeam.preview.WffValidator
 import com.joe.watchbeam.service.TransferForegroundService
 import com.joe.watchbeam.studio.WatchFaceSpec
@@ -61,6 +62,13 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_AUTO_CONNECT = "auto_connect_enabled"
         private const val BUNDLED_FACE_ASSET = "SolarDigital-Watch8-v1.0.1.apk"
         private const val HEARTBEAT_INTERVAL_MS = 25_000L
+
+        private const val TAB_CONNECT = 0
+        private const val TAB_PREVIEW = 1
+        private const val TAB_STUDIO = 2
+        private const val TAB_INSTALL = 3
+        private const val TAB_APPS = 4
+        private const val TAB_TOOLS = 5
     }
 
     private lateinit var b: ActivityMainBinding
@@ -69,7 +77,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var historyStore: InstallHistoryStore
     private lateinit var packageAdapter: PackageAdapter
     private lateinit var studioController: WatchFaceStudioController
+    private lateinit var previewController: LivePreviewTabController
 
+    private var activeTabIndex: Int = TAB_CONNECT
     private var stagedQueue: List<SplitApkExtractor.StagedPackage> = emptyList()
     private var lastFailedPackage: SplitApkExtractor.StagedPackage? = null
     private var allPackages: List<WatchPackageInfo> = emptyList()
@@ -132,29 +142,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val liveRunnerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+    private val previewApkPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == RESULT_OK) {
-            val apkPath = res.data?.getStringExtra(WatchFaceRunnerActivity.RESULT_BEAM_APK_PATH)
-            val displayName = res.data?.getStringExtra(WatchFaceRunnerActivity.RESULT_BEAM_DISPLAY_NAME)
-            if (!apkPath.isNullOrBlank()) {
-                val apkFile = File(apkPath)
-                if (apkFile.exists()) {
-                    lifecycleScope.launch {
-                        val pkg = withContext(Dispatchers.IO) {
-                            SplitApkExtractor.inspectAndStage(
-                                context = this@MainActivity,
-                                sourceFile = apkFile,
-                                displayName = displayName?.ifBlank { apkFile.name } ?: apkFile.name,
-                                stagingDir = File(cacheDir, "runner_stage")
-                            )
-                        }
-                        b.bottomNav.selectedItemId = R.id.nav_install
-                        b.tvSharedApkNotice.visibility = View.VISIBLE
-                        b.tvSharedApkNotice.text = "Loaded from Live 60 FPS Preview: ${pkg.displayName}"
-                        displayStagedQueue(listOf(pkg))
-                        appendLog("Staged from Live Runner: ${pkg.displayName} (${formatBytes(pkg.totalBytes)})")
-                    }
-                }
+            val uri = res.data?.data ?: res.data?.clipData?.let { if (it.itemCount > 0) it.getItemAt(0)?.uri else null }
+            if (uri != null) {
+                previewController.loadApkFromUri(uri)
             }
         }
     }
@@ -180,6 +172,21 @@ class MainActivity : AppCompatActivity() {
         setupInstallTab()
         setupAppsTab()
         setupToolsTab()
+        previewController = LivePreviewTabController(
+            context = this,
+            webView = b.webPreviewRunner,
+            onPickApkRequested = {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                previewApkPicker.launch(Intent.createChooser(pick, "Choose Watch Face APK (Samsung My Files recommended)"))
+            },
+            onBeamLoadedApk = { apkFile, displayName ->
+                stageFromPreviewTab(apkFile, displayName)
+            }
+        )
+        previewController.setup()
         studioController = WatchFaceStudioController(
             context = this,
             b = b,
@@ -242,6 +249,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         stopHeartbeat()
         discovery.shutdown()
+        previewController.destroy()
     }
 
     private fun handleIncomingIntent(incoming: Intent?) {
@@ -249,7 +257,7 @@ class MainActivity : AppCompatActivity() {
         if (uris.isEmpty()) return
         incoming?.action = null
 
-        b.bottomNav.selectedItemId = R.id.nav_install
+        selectTab(TAB_INSTALL)
         b.tvSharedApkNotice.visibility = View.VISIBLE
         b.tvSharedApkNotice.text = if (uris.size == 1) {
             "Received package via Share / Open With"
@@ -296,23 +304,79 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupNavigation() {
-        b.bottomNav.setOnItemSelectedListener { item ->
-            b.tabConnect.visibility = if (item.itemId == R.id.nav_connect) View.VISIBLE else View.GONE
-            b.tabStudio.visibility = if (item.itemId == R.id.nav_studio) View.VISIBLE else View.GONE
-            b.tabInstall.visibility = if (item.itemId == R.id.nav_install) View.VISIBLE else View.GONE
-            b.tabApps.visibility = if (item.itemId == R.id.nav_apps) View.VISIBLE else View.GONE
-            b.tabTools.visibility = if (item.itemId == R.id.nav_tools) View.VISIBLE else View.GONE
-            if (item.itemId == R.id.nav_install) {
-                refreshLocalStudioApks()
+        val tabDefs = listOf(
+            R.string.tab_connect to android.R.drawable.stat_sys_data_bluetooth,
+            R.string.tab_preview to android.R.drawable.ic_menu_view,
+            R.string.tab_studio to android.R.drawable.ic_menu_edit,
+            R.string.tab_install to android.R.drawable.stat_sys_upload,
+            R.string.tab_apps to android.R.drawable.ic_menu_manage,
+            R.string.tab_tools to android.R.drawable.ic_menu_preferences
+        )
+        b.bottomTabBar.removeAllTabs()
+        tabDefs.forEach { (titleRes, iconRes) ->
+            b.bottomTabBar.addTab(
+                b.bottomTabBar.newTab()
+                    .setText(titleRes)
+                    .setIcon(iconRes)
+            )
+        }
+        b.bottomTabBar.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                showTabContent(tab.position)
             }
-            if (item.itemId == R.id.nav_apps && adb.isConnected() && allPackages.isEmpty()) {
-                refreshWatchPackages()
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) {
+                showTabContent(tab.position)
             }
-            if (item.itemId == R.id.nav_tools) {
-                renderWatchHealthCard(currentDeviceInfo)
-                renderInstallHistory()
+        })
+        showTabContent(TAB_CONNECT)
+    }
+
+    private fun selectTab(tabIndex: Int) {
+        val tab = b.bottomTabBar.getTabAt(tabIndex)
+        if (tab != null && !tab.isSelected) {
+            tab.select()
+        } else {
+            showTabContent(tabIndex)
+        }
+    }
+
+    private fun showTabContent(tabIndex: Int) {
+        activeTabIndex = tabIndex
+        b.tabConnect.visibility = if (tabIndex == TAB_CONNECT) View.VISIBLE else View.GONE
+        b.tabPreview.visibility = if (tabIndex == TAB_PREVIEW) View.VISIBLE else View.GONE
+        b.tabStudio.visibility = if (tabIndex == TAB_STUDIO) View.VISIBLE else View.GONE
+        b.tabInstall.visibility = if (tabIndex == TAB_INSTALL) View.VISIBLE else View.GONE
+        b.tabApps.visibility = if (tabIndex == TAB_APPS) View.VISIBLE else View.GONE
+        b.tabTools.visibility = if (tabIndex == TAB_TOOLS) View.VISIBLE else View.GONE
+
+        if (tabIndex == TAB_INSTALL) {
+            refreshLocalStudioApks()
+        }
+        if (tabIndex == TAB_APPS && adb.isConnected() && allPackages.isEmpty()) {
+            refreshWatchPackages()
+        }
+        if (tabIndex == TAB_TOOLS) {
+            renderWatchHealthCard(currentDeviceInfo)
+            renderInstallHistory()
+        }
+    }
+
+    private fun stageFromPreviewTab(apkFile: File, displayName: String) {
+        lifecycleScope.launch {
+            val pkg = withContext(Dispatchers.IO) {
+                SplitApkExtractor.inspectAndStage(
+                    context = this@MainActivity,
+                    sourceFile = apkFile,
+                    displayName = displayName.ifBlank { apkFile.name },
+                    stagingDir = File(cacheDir, "runner_stage")
+                )
             }
-            true
+            selectTab(TAB_INSTALL)
+            b.tvSharedApkNotice.visibility = View.VISIBLE
+            b.tvSharedApkNotice.text = "Loaded from Live 60 FPS Preview: ${pkg.displayName}"
+            displayStagedQueue(listOf(pkg))
+            appendLog("Staged from Preview tab: ${pkg.displayName} (${formatBytes(pkg.totalBytes)})")
         }
     }
 
@@ -337,7 +401,7 @@ class MainActivity : AppCompatActivity() {
         b.tvSharedApkNotice.visibility = View.VISIBLE
         b.tvSharedApkNotice.text = "Ready from Watch Face Studio: $displayName ($packageName)"
         displayStagedQueue(listOf(staged))
-        b.bottomNav.selectedItemId = R.id.nav_install
+        selectTab(TAB_INSTALL)
 
         if (adb.isConnected()) {
             runBatchInstall(listOf(staged))
@@ -525,7 +589,7 @@ class MainActivity : AppCompatActivity() {
                     ).show()
                 }
                 if (switchToInstallOnSuccess) {
-                    b.bottomNav.selectedItemId = R.id.nav_install
+                    selectTab(TAB_INSTALL)
                 }
             }.onFailure { err ->
                 currentDeviceInfo = null
@@ -613,7 +677,7 @@ class MainActivity : AppCompatActivity() {
         connectToWatch(
             host = candidate.host,
             port = candidate.port,
-            switchToInstallOnSuccess = (b.bottomNav.selectedItemId == R.id.nav_connect),
+            switchToInstallOnSuccess = (activeTabIndex == TAB_CONNECT),
             isAutoAttempt = true
         )
     }
@@ -697,17 +761,13 @@ class MainActivity : AppCompatActivity() {
         xmlOverrideFile: File? = null,
         drawableOverrideDir: File? = null
     ) {
-        val intent = Intent(this, WatchFaceRunnerActivity::class.java).apply {
-            putExtra(WatchFaceRunnerActivity.EXTRA_APK_PATH, apkFile.absolutePath)
-            putExtra(WatchFaceRunnerActivity.EXTRA_DISPLAY_NAME, displayName)
-            if (xmlOverrideFile != null) {
-                putExtra(WatchFaceRunnerActivity.EXTRA_XML_OVERRIDE_PATH, xmlOverrideFile.absolutePath)
-            }
-            if (drawableOverrideDir != null) {
-                putExtra(WatchFaceRunnerActivity.EXTRA_DRAWABLE_OVERRIDE_DIR, drawableOverrideDir.absolutePath)
-            }
-        }
-        liveRunnerLauncher.launch(intent)
+        selectTab(TAB_PREVIEW)
+        previewController.loadApkFromFile(
+            apkFile = apkFile,
+            displayName = displayName,
+            xmlOverrideFile = xmlOverrideFile,
+            drawableOverrideDir = drawableOverrideDir
+        )
     }
 
     private fun setupInstallTab() {
@@ -769,7 +829,7 @@ class MainActivity : AppCompatActivity() {
                     connectToWatch(candidate.host, candidate.port, switchToInstallOnSuccess = false)
                 } else {
                     Toast.makeText(this, "Connect to your watch first.", Toast.LENGTH_SHORT).show()
-                    b.bottomNav.selectedItemId = R.id.nav_connect
+                    selectTab(TAB_CONNECT)
                 }
                 return@setOnClickListener
             }
@@ -813,7 +873,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (!adb.isConnected()) {
                 Toast.makeText(this, "Connect to your watch first.", Toast.LENGTH_SHORT).show()
-                b.bottomNav.selectedItemId = R.id.nav_connect
+                selectTab(TAB_CONNECT)
                 return@setOnClickListener
             }
             runUninstallAndRetry(pkgItem, pkg)
@@ -1399,7 +1459,7 @@ class MainActivity : AppCompatActivity() {
         b.btnTakeScreenshot.setOnClickListener {
             if (!adb.isConnected()) {
                 Toast.makeText(this, "Connect to your watch first.", Toast.LENGTH_SHORT).show()
-                b.bottomNav.selectedItemId = R.id.nav_connect
+                selectTab(TAB_CONNECT)
                 return@setOnClickListener
             }
             captureWatchScreenshot()
@@ -1408,7 +1468,7 @@ class MainActivity : AppCompatActivity() {
         b.btnPushFileToWatch.setOnClickListener {
             if (!adb.isConnected()) {
                 Toast.makeText(this, "Connect to your watch first.", Toast.LENGTH_SHORT).show()
-                b.bottomNav.selectedItemId = R.id.nav_connect
+                selectTab(TAB_CONNECT)
                 return@setOnClickListener
             }
             val pushIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -1537,7 +1597,7 @@ class MainActivity : AppCompatActivity() {
         if (!adb.isConnected()) {
             if (currentDeviceInfo != null) handleConnectionDropped()
             Toast.makeText(this, "Watch8 connection dropped — reconnecting on Connect tab.", Toast.LENGTH_SHORT).show()
-            b.bottomNav.selectedItemId = R.id.nav_connect
+            selectTab(TAB_CONNECT)
             return
         }
         b.btnRunShell.isEnabled = false

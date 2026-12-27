@@ -86,13 +86,22 @@
 <body>
   <div class="header">
     <div class="header-left">
-      <button id="btnBack" class="pill" type="button">← Back</button>
+      <button id="btnBack" class="pill hidden" type="button">← Back</button>
       <div style="min-width:0;">
         <div class="title">Live 60 FPS Preview</div>
         <div id="subtitle" class="sub">Built-in Wear OS WFF v2 Runner</div>
       </div>
     </div>
     <button id="btnAod" class="pill" type="button">Interactive</button>
+  </div>
+
+  <!-- Picker & Beam Action Card -->
+  <div class="card">
+    <div class="btn-row">
+      <button id="btnPick" class="btn-primary" type="button">Choose Watch Face .APK (My Files / Picker)...</button>
+    </div>
+    <button id="btnBeam" class="btn-beam" type="button" disabled>Send to Install Tab &amp; Beam</button>
+    <div class="tip">Instant RAM loading — pick any WFF watch face .apk to test live at 60 FPS and validate before beaming.</div>
   </div>
 
   <!-- Live Watch Bezel Card -->
@@ -102,7 +111,7 @@
       <div id="emptyOverlay" class="empty">
         <div class="empty-icon">⌚</div>
         <div class="empty-main">No Watch Face Loaded</div>
-        <div class="empty-sub">Tap "Choose Watch Face .APK" below to test any Wear OS watch face live at 60 FPS before beaming.</div>
+        <div class="empty-sub">Tap "Choose Watch Face .APK" above to test any Wear OS watch face live at 60 FPS before beaming.</div>
       </div>
     </div>
 
@@ -159,15 +168,6 @@
         <input id="slGyroY" type="range" min="-45" max="45" value="0" />
       </div>
     </div>
-  </div>
-
-  <!-- Picker & Beam Action Card -->
-  <div class="card">
-    <div class="btn-row">
-      <button id="btnPick" class="btn-primary" type="button">Choose Another .APK...</button>
-    </div>
-    <button id="btnBeam" class="btn-beam" type="button" disabled>Use This APK in WatchBeam Install</button>
-    <div class="tip">Instant RAM loading via WebView interception — zero internet or CDN required.</div>
   </div>
 
 <script>
