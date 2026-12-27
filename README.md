@@ -1,16 +1,16 @@
-# WatchBeam v2.1.0
+# WatchBeam v2.1.1
 
 All-in-one Android phone app to **design, load & edit, compile, sign, and wirelessly sideload** custom Wear OS Watch Face Format (WFF v2) watch faces and APKs/split bundles onto Wear OS 5/6 watches (built for **Samsung Galaxy Watch8**).
 
 ## Direct Downloads
 
-- **[Download WatchBeam-v2.1.0.apk (5.9 MB — Latest)](https://github.com/shellyai2026/watchbeam/raw/main/dist/WatchBeam-v2.1.0.apk)**
-  - **New in v2.1.0**:
-    - **Load & Edit Watch Face APKs** right inside the `Studio` tab — pick any `.apk` from your phone (or tap **Edit Solar Digital**) to rename the watch face, change Package ID (so you can keep both versions installed), preview & replace any image/drawable from Gallery (auto center-cropped & scaled), edit `watchface.xml` with live XML validation, and **Rebuild & Beam** (re-signed v2+v3 on-device while preserving all original animations & assets).
-    - **Remix in Visual Studio** — import any WatchBeam Studio APK losslessly back into the live interactive designer, or pull background artwork, colors & layout from external WFF watch face APKs.
-    - **Fixed Android 15/16 Edge-to-Edge status bar overlap** so the `WatchBeam` header sits cleanly below the clock and notification icons.
-  - Includes full built-in **Watch Face Studio**, Samsung My Files APK picker fix, Auto-Reconnect, Share-to-WatchBeam, Split `.apks`/`.xapk` Bundles, Batch Queue, Watch Apps + APK Backup, Watch Screenshots, Wi-Fi File Push, Mini ADB Shell & Foreground Transfer Service.
-  - SHA-256: `c08307c9fd1721a23ca12b139fef8823a729b76e60f9e060735807c30f50b4fc`
+- **[Download WatchBeam-v2.1.1.apk (5.9 MB — Latest)](https://github.com/shellyai2026/watchbeam/raw/main/dist/WatchBeam-v2.1.1.apk)**
+  - **Fixed in v2.1.1**:
+    - **Stale Green `Connected` Banner & Drop Recovery:** Immediately probes the Watch8 ADB socket on app resume (`onStart`) and on every heartbeat/action, clearing the green banner and restarting auto-reconnect discovery whenever the watch drops Wi-Fi while idle.
+    - **Resilient `Apps` Tab Package Listing:** Multi-command fallback (`pm list packages -3 -f` → `cmd package list packages -3 -f` → `pm list packages -3`) with real diagnostic errors if the watch returns non-package output.
+    - **Studio Non-Watch-Face Guard:** Warns and disables Visual Studio Remix when loading regular Wear OS companion apps (like `TerraNav Compass`) so they aren't accidentally remixed into blank watch faces.
+  - Includes **Load & Edit Watch Face APKs** in Studio, Edge-to-Edge status bar fix, Samsung My Files APK picker fix, Auto-Reconnect, Share-to-WatchBeam, Split Bundles, Batch Queue, Watch Apps + APK Backup, Watch Screenshots, Wi-Fi File Push & Mini ADB Shell.
+  - SHA-256: `126f7c064faf94817a70e9f049c8a34f2ace11c3c53557cb388f2afbad1efb6e`
 - **[Download TerraNavPro-WatchFace-v1.0.0.apk (290 KB — Precision Compass & GPS Weather Watch Face)](https://github.com/shellyai2026/watchbeam/raw/main/dist/TerraNavPro-WatchFace-v1.0.0.apk)**
   - Tactical expedition WFF v2 watch face with a **360° rotating precision compass bezel**, live **Gyro Spirit Level bullseye**, native Wear OS **GPS Weather & 3-Hour Forecast**, live **GPS Coordinates & Elevation bar**, 4 tactical themes & AOD.
   - SHA-256: `ff08ef9ab20b081ba3a9d0faa305006c4dd756a200e0d528e547a85c8d44088f`
