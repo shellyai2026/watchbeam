@@ -11,12 +11,12 @@ All-in-one Android phone app to **design, load & edit, compile, sign, and wirele
     - **Studio Non-Watch-Face Guard:** Warns and disables Visual Studio Remix when loading regular Wear OS companion apps (like `TerraNav Compass`) so they aren't accidentally remixed into blank watch faces.
   - Includes **Load & Edit Watch Face APKs** in Studio, Edge-to-Edge status bar fix, Samsung My Files APK picker fix, Auto-Reconnect, Share-to-WatchBeam, Split Bundles, Batch Queue, Watch Apps + APK Backup, Watch Screenshots, Wi-Fi File Push & Mini ADB Shell.
   - SHA-256: `126f7c064faf94817a70e9f049c8a34f2ace11c3c53557cb388f2afbad1efb6e`
-- **[Download TerraNavPro-WatchFace-v1.0.0.apk (290 KB — Precision Compass & GPS Weather Watch Face)](https://github.com/shellyai2026/watchbeam/raw/main/dist/TerraNavPro-WatchFace-v1.0.0.apk)**
-  - Tactical expedition WFF v2 watch face with a **360° rotating precision compass bezel**, live **Gyro Spirit Level bullseye**, native Wear OS **GPS Weather & 3-Hour Forecast**, live **GPS Coordinates & Elevation bar**, 4 tactical themes & AOD.
-  - SHA-256: `ff08ef9ab20b081ba3a9d0faa305006c4dd756a200e0d528e547a85c8d44088f`
-- **[Download TerraNavPro-CompassGPS-v1.0.0.apk (1.1 MB — Required Companion Sensor Engine for Watch8)](https://github.com/shellyai2026/watchbeam/raw/main/dist/TerraNavPro-CompassGPS-v1.0.0.apk)**
-  - Companion Wear OS 6 app + native Complication Providers feeding live **9-axis tilt-compensated magnetometer headings** (with GPS **True North** declination), **60 FPS full-screen Precision Compass**, **Watch8 GPS coordinates/altitude/barometer**, and **Open-Meteo live GPS weather** directly to TerraNav Pro!
-  - SHA-256: `963292ba33fcb49e24a3f368c66057d96dc9e438c08cb2924a50491bb569455f`
+- **[Download TerraNavPro-WatchFace-v1.1.0.apk (290 KB — Digital Cockpit, Compass, GPS Weather, Steps, km & Speed)](https://github.com/shellyai2026/watchbeam/raw/main/dist/TerraNavPro-WatchFace-v1.1.0.apk)**
+  - Tactical digital WFF v2 watch face featuring **Time + Live Seconds + Date**, **360° rotating precision compass bezel**, **Gyro Spirit Level**, **GPS Weather & 3-Hour Forecast**, **Steps (`[STEP_COUNT]`)**, **Distance in kilometres (`km`)**, **Live GPS Speed (`km/h`)**, **Battery Life (`%` + bar)**, **Pulsing Heart Rate (`BPM`)**, 4 tactical themes & AOD.
+  - SHA-256: `e0bf71a73051bf9bd0cad8577eb017d319138a544604d643d4d079cb97b930b6`
+- **[Download TerraNavPro-CompassGPS-v1.1.0.apk (1.1 MB — Companion Compass, Speed & GPS Weather Engine)](https://github.com/shellyai2026/watchbeam/raw/main/dist/TerraNavPro-CompassGPS-v1.1.0.apk)**
+  - Companion Wear OS 6 app + 3 Complication Providers feeding live **9-axis magnetometer headings (True North)**, **Live GPS Speed (`km/h`) & Satellite Trip Distance (`km`)**, **Watch8 GPS coordinates/altitude/barometer**, and **Open-Meteo live GPS weather** directly to TerraNav Pro!
+  - SHA-256: `e2c3e25193df8148dffbd6cf95c089229328127183a6c6f6ed32b92f0cb08a5f`
 - **[Download ChronoTourbillon-Watch8-v1.0.0.apk (759 KB — Intricate Mechanical Watch Face)](https://github.com/shellyai2026/watchbeam/raw/main/dist/ChronoTourbillon-Watch8-v1.0.0.apk)**
   - Skeletonized Swiss-inspired mechanical tourbillon with **11 mathematically interlocking spinning gears**, 4-layer animated 6 o'clock flying tourbillon (escape wheel, breathing blued hairspring, 2.5 Hz oscillating balance wheel, 60s rotating cage + floating rhodium bridge), 24-hour rotating Day/Night celestial disc, live Power Reserve & Step Chrono needles, pulsing Heart Rate ruby, sweeping second hand, Gyro sapphire tilt glare, 4 on-watch themes & AOD mode.
   - SHA-256: `4505d0a283cb59884c44fc2ff1c5d1d571412a02fed51786b405eeb0487a1e65`
