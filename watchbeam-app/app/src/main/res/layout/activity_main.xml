@@ -1145,117 +1145,173 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- ==================== TAB 5: WATCH FACE BUILDER ==================== -->
-        <ScrollView
+        <!-- ==================== TAB 5: ROBOT & WATCH FACE BUILDER ==================== -->
+        <LinearLayout
             android:id="@+id/tabStudio"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
-            android:padding="16dp"
+            android:orientation="vertical"
             android:visibility="gone">
 
+            <!-- PINNED LIVE GALAXY WATCH8 PREVIEW HEADER (always stays visible while picking parts!) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:background="@color/bg_surface"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="8dp">
 
-                <!-- Live Circular Galaxy Watch8 Preview Card -->
-                <com.google.android.material.card.MaterialCardView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:cardBackgroundColor="@color/bg_surface"
-                    app:cardCornerRadius="18dp"
-                    app:strokeColor="@color/accent_primary"
-                    app:strokeWidth="1dp">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.joe.watchbeam.studio.WatchFacePreviewView
+                        android:id="@+id/watchFacePreview"
+                        android:layout_width="172dp"
+                        android:layout_height="172dp" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:id="@+id/tvBuilderSummary"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Watch Face Builder · Live Galaxy Watch8 Preview"
-                            android:textColor="@color/accent_primary"
-                            android:textSize="12sp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Cyber Mech Bot"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
 
-                        <com.joe.watchbeam.studio.WatchFacePreviewView
-                            android:id="@+id/watchFacePreview"
-                            android:layout_width="250dp"
-                            android:layout_height="250dp"
-                            android:layout_marginTop="12dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStudioTestInPreview"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Preview 60 FPS"
+                            android:textSize="12sp" />
 
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchStudioAodPreview"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Preview Always-On Display (AOD)"
-                            android:textColor="@color/text_secondary"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStudioBuildAndBeam"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Beam to Watch"
                             android:textSize="12sp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:baselineAligned="false"
+                            android:layout_marginTop="6dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnStudioBuildAndBeam"
+                                android:id="@+id/btnStudioSaveApk"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
+                                android:layout_height="36dp"
+                                android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:text="Build &amp; Beam to Watch" />
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="6dp"
+                                android:text="Save"
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnStudioSaveApk"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Save APK" />
+                                android:id="@+id/btnStudioRandomRobot"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="6dp"
+                                android:text="Random"
+                                android:textSize="11sp" />
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnStudioTestInPreview"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStudioAodPreview"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Test in 60 FPS Preview &amp; Validate WFF v2" />
-
-                        <TextView
-                            android:id="@+id/tvStudioStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:gravity="center"
+                            android:layout_marginTop="2dp"
+                            android:minHeight="32dp"
+                            android:text="AOD Preview"
                             android:textColor="@color/text_secondary"
-                            android:textSize="12sp"
-                            android:visibility="gone" />
+                            android:textSize="11sp" />
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
 
-                <!-- Modular Robot Builder Card (Head · Body · Arms · Legs · Finish · Animation) -->
-                <com.google.android.material.card.MaterialCardView
+                <TextView
+                    android:id="@+id/tvStudioStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="@color/bg_surface"
-                    app:cardCornerRadius="16dp"
-                    app:strokeColor="@color/accent_secondary"
-                    app:strokeWidth="1.2dp">
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
+            <!-- HORIZONTAL INDIVIDUAL COMPONENT CATEGORY BAR -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/bg_surface_alt"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupBuilderCategory"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true" />
+            </HorizontalScrollView>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/border_subtle" />
+
+            <!-- SCROLLABLE COMPONENT WORKBENCH -->
+            <ScrollView
+                android:id="@+id/scrollBuilderWorkbench"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- PANEL A: VISUAL INDIVIDUAL COMPONENT GRID (L-Arm / R-Arm / Head / Eyes / Top / Body / Core / Back / Legs) -->
                     <LinearLayout
+                        android:id="@+id/panelRobotVisualPicker"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:orientation="vertical">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -1264,168 +1320,170 @@
                             android:orientation="horizontal">
 
                             <TextView
+                                android:id="@+id/tvRobotCategoryTitle"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Robot Builder · Pick Head, Body, Arms &amp; Legs"
+                                android:text="Left Arm · Tap any arm to equip"
                                 android:textColor="@color/accent_secondary"
-                                android:textSize="14sp"
+                                android:textSize="13sp"
                                 android:textStyle="bold" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnStudioRandomRobot"
+                                android:id="@+id/btnRobotMirrorArms"
                                 style="@style/Widget.Material3.Button.TonalButton"
                                 android:layout_width="wrap_content"
-                                android:layout_height="34dp"
+                                android:layout_height="32dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
                                 android:minHeight="0dp"
                                 android:paddingHorizontal="10dp"
-                                android:text="Randomize"
-                                android:textSize="11sp" />
+                                android:text="Match Both Arms"
+                                android:textSize="11sp"
+                                android:visibility="gone" />
                         </LinearLayout>
 
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchStudioRobotEnabled"
+                        <GridLayout
+                            android:id="@+id/gridRobotParts"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Build Animated Robot on Watch Face"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:layout_marginTop="8dp"
+                            android:columnCount="3"
+                            android:useDefaultMargins="false" />
 
-                        <TextView
+                        <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="1-Tap Robot Presets (tap to load &amp; swap any part)"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:layout_marginTop="12dp"
+                            android:layout_marginBottom="12dp"
+                            app:cardBackgroundColor="@color/bg_surface"
+                            app:cardCornerRadius="14dp"
+                            app:strokeColor="@color/border_subtle"
+                            app:strokeWidth="1dp">
 
-                        <com.google.android.material.chip.ChipGroup
-                            android:id="@+id/chipGroupRobotPresets"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp" />
-
-                        <LinearLayout
-                            android:id="@+id/layoutRobotPartPickers"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="vertical">
-
-                            <TextView
+                            <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:text="Head"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
+                                android:orientation="vertical"
+                                android:padding="12dp">
 
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotHead"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
+                                <com.google.android.material.materialswitch.MaterialSwitch
+                                    android:id="@+id/switchStudioRobotEnabled"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:checked="true"
+                                    android:text="Show Animated Robot on Watch Face"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="13sp" />
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Body / Torso"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="1-Tap Starter Robots (load &amp; swap any individual part)"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
 
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotBody"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Arms"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotArms"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Legs"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotLegs"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Armor Finish"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotArmor"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Animation Style"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipGroupRobotAnim"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                app:selectionRequired="true"
-                                app:singleSelection="true" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Tip: Tap 'Test in 60 FPS Preview' above to inspect your robot's animation, wrist gyro tilt &amp; AOD before beaming to your Watch8."
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipGroupRobotPresets"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+
+                    <!-- PANEL B: ROBOT STYLE, FINISH, GLOW & ANIMATION -->
+                    <LinearLayout
+                        android:id="@+id/panelRobotStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:cardBackgroundColor="@color/bg_surface"
+                            app:cardCornerRadius="16dp"
+                            app:strokeColor="@color/border_subtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="14dp">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="Metallic Armor Finish"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipGroupRobotArmor"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    app:selectionRequired="true"
+                                    app:singleSelection="true" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:text="Visor, Core &amp; Accent Glow Color"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipGroupRobotGlow"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    app:selectionRequired="true"
+                                    app:singleSelection="true" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:text="60 FPS Robot Animation Style"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipGroupRobotAnim"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    app:selectionRequired="true"
+                                    app:singleSelection="true" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp"
+                                    android:text="Tap 'Preview 60 FPS' above to test Wrist Gyro tilt, AOD, and WFF v2 validation before beaming to your Watch8."
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
+
+                    <!-- PANEL C: WATCH FACE SETTINGS, BACKGROUNDS, WIDGETS, DRAFTS & APK EDITOR -->
+                    <LinearLayout
+                        android:id="@+id/panelWatchFaceSettings"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
                 <!-- 1-Tap Starter Templates Card -->
                 <com.google.android.material.card.MaterialCardView
@@ -2198,8 +2256,10 @@
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
-        </ScrollView>
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
 
         <!-- ==================== TAB 6: LIVE 60 FPS PREVIEW ==================== -->
         <FrameLayout

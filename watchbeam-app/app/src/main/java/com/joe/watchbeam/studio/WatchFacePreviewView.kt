@@ -64,8 +64,13 @@ class WatchFacePreviewView @JvmOverloads constructor(
             cachedDial == null
         val robotChanged = newSpec.robotEnabled != spec.robotEnabled ||
             newSpec.robotHead != spec.robotHead ||
+            newSpec.robotEyes != spec.robotEyes ||
+            newSpec.robotHeadTop != spec.robotHeadTop ||
             newSpec.robotBody != spec.robotBody ||
+            newSpec.robotChestCore != spec.robotChestCore ||
+            newSpec.robotBackGear != spec.robotBackGear ||
             newSpec.robotArms != spec.robotArms ||
+            newSpec.robotRightArm != spec.robotRightArm ||
             newSpec.robotLegs != spec.robotLegs ||
             newSpec.robotArmor != spec.robotArmor ||
             newSpec.accentColorHex != spec.accentColorHex ||
@@ -130,7 +135,14 @@ class WatchFacePreviewView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val size = w.coerceAtMost((resources.displayMetrics.density * 260).toInt())
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        val hMode = MeasureSpec.getMode(heightMeasureSpec)
+        val maxSide = (resources.displayMetrics.density * 260).toInt()
+        val size = if (hMode == MeasureSpec.EXACTLY && h > 0) {
+            minOf(w, h)
+        } else {
+            w.coerceAtMost(maxSide)
+        }
         setMeasuredDimension(size, size)
     }
 

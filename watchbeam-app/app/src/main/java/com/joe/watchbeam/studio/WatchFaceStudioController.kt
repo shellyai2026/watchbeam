@@ -10,12 +10,19 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleCoroutineScope
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.joe.watchbeam.R
 import com.joe.watchbeam.crypto.AdbKeyManager
@@ -30,12 +37,12 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Controls the Watch Face Builder (`Build` tab):
- *  - Live circular Galaxy Watch8 preview (Interactive & AOD) + full component-by-component Visual Builder
- *  - 1-tap Starter Templates, 60 FPS Preview & WFF v2 validation, and on-phone APK compiler/signer
- *  - Load & Edit ANY existing Watch Face APK (Visual Builder Remix OR Direct APK Editor:
- *    rename, change package ID, preview & replace any PNG drawable, edit `res/raw/watchface.xml`,
- *    and rebuild/re-sign v2+v3 directly on the phone!)
+ * Controls the Robot & Watch Face Builder (`Build` tab):
+ *  - Pinned live circular Galaxy Watch8 preview (30 FPS animated Robot + Interactive & AOD)
+ *  - Visual thumbnail picker for every individual Robot component (Left Arm, Right Arm,
+ *    Head, Eyes, Head Top, Body, Chest Core, Back Gear, Legs, Armor Finish, Glow & Animation)
+ *  - 60 FPS Preview & WFF v2 validation before exporting/beaming to Watch8
+ *  - Classic Watch Face Builder + Load & Edit ANY existing Watch Face APK
  */
 class WatchFaceStudioController(
     private val context: Context,
@@ -48,9 +55,24 @@ class WatchFaceStudioController(
     private val onBeamBuiltApk: (apkFile: File, displayName: String, packageName: String, versionName: String, isWatchFace: Boolean) -> Unit
 ) {
 
+    private enum class BuilderCategory(val label: String, val heading: String) {
+        LEFT_ARM("L-Arm", "Left Arm · Tap any arm to equip"),
+        RIGHT_ARM("R-Arm", "Right Arm · Pick independently from Left Arm"),
+        HEAD("Head", "Head Helmet · Tap any shape to equip"),
+        EYES("Eyes", "Eyes & Visor · Tap any face to equip"),
+        HEAD_TOP("Top", "Head Top · Antennas, V-Fins, Horns & Crests"),
+        BODY("Body", "Torso Chassis · Tap any body armor"),
+        CHEST_CORE("Core", "Chest Core & Emblem · Tap to equip"),
+        BACK_GEAR("Back", "Back & Shoulder Gear · Wings, Guns & Halo"),
+        LEGS("Legs", "Legs & Mobility · Bipedal, Jets, Treads & More"),
+        STYLE("Style", "Armor Finish, Glow Color & 60 FPS Animation"),
+        WATCH("Watch", "Clock, Backgrounds, Telemetry & APK Editor")
+    }
+
     private val draftStore = WatchFaceDraftStore(context)
     private val signingKeyManager = AdbKeyManager(File(context.filesDir, "watchface_signing_key"))
     private var currentSpec = WatchFaceSpec.ROBOT_PRESETS.first().second.copy(versionCode = 1)
+    private var activeCategory = BuilderCategory.LEFT_ARM
     private var suppressUiSync = false
     private var isBuilding = false
 
@@ -60,6 +82,7 @@ class WatchFaceStudioController(
     private val replacedDrawables = LinkedHashMap<String, ByteArray>()
 
     fun setup() {
+        populateBuilderCategoryBar()
         populateRobotChips()
         populateTemplateChips()
         populateClockFontChips()
@@ -74,6 +97,7 @@ class WatchFaceStudioController(
         bindControls()
         renderSavedDrafts()
         applySpecToUi(currentSpec)
+        selectCategory(BuilderCategory.LEFT_ARM)
     }
 
     fun onPhotoPicked(uri: Uri) {
@@ -397,38 +421,49 @@ class WatchFaceStudioController(
         b.switchStudioRobotEnabled.setOnCheckedChangeListener { _, checked ->
             if (suppressUiSync) return@setOnCheckedChangeListener
             currentSpec = currentSpec.copy(robotEnabled = checked)
-            b.layoutRobotPartPickers.alpha = if (checked) 1.0f else 0.45f
+            b.gridRobotParts.alpha = if (checked) 1.0f else 0.45f
             refreshPreview()
+        }
+
+        b.btnRobotMirrorArms.setOnClickListener {
+            currentSpec = if (activeCategory == BuilderCategory.LEFT_ARM) {
+                currentSpec.copy(robotEnabled = true, robotRightArm = currentSpec.robotArms)
+            } else {
+                currentSpec.copy(robotEnabled = true, robotArms = currentSpec.robotRightArm)
+            }
+            ensureRobotSwitchOn()
+            refreshPreview()
+            renderVisualPartGrid()
+            showStatus("Matched both arms to ${currentSpec.robotArms.label}!", isError = false)
         }
 
         b.btnStudioRandomRobot.setOnClickListener {
             val rnd = java.util.Random()
-            val heads = RobotHeadStyle.entries
-            val bodies = RobotBodyStyle.entries
-            val arms = RobotArmStyle.entries
-            val legs = RobotLegStyle.entries
-            val armors = RobotArmorFinish.entries
-            val anims = RobotAnimMode.entries
-            val accents = WatchFaceSpec.ACCENT_PALETTE
-            val pickedAccent = accents[rnd.nextInt(accents.size)].second
-            val head = heads[rnd.nextInt(heads.size)]
-            val body = bodies[rnd.nextInt(bodies.size)]
-            val arm = arms[rnd.nextInt(arms.size)]
-            val leg = legs[rnd.nextInt(legs.size)]
-            val armor = armors[rnd.nextInt(armors.size)]
-            val anim = anims[rnd.nextInt(anims.size)]
-            val newName = if (!currentSpec.robotEnabled || currentSpec.name == "My Watch8 Face") {
-                "Custom Bot ${10 + rnd.nextInt(89)}"
-            } else {
-                currentSpec.name
-            }
+            val head = RobotHeadStyle.entries[rnd.nextInt(RobotHeadStyle.entries.size)]
+            val eyes = RobotEyeStyle.entries[rnd.nextInt(RobotEyeStyle.entries.size)]
+            val top = RobotHeadTopStyle.entries[rnd.nextInt(RobotHeadTopStyle.entries.size)]
+            val body = RobotBodyStyle.entries[rnd.nextInt(RobotBodyStyle.entries.size)]
+            val core = RobotChestCoreStyle.entries[rnd.nextInt(RobotChestCoreStyle.entries.size)]
+            val back = RobotBackGearStyle.entries[rnd.nextInt(RobotBackGearStyle.entries.size)]
+            val leftArm = RobotArmStyle.entries[rnd.nextInt(RobotArmStyle.entries.size)]
+            val rightArm = RobotArmStyle.entries[rnd.nextInt(RobotArmStyle.entries.size)]
+            val leg = RobotLegStyle.entries[rnd.nextInt(RobotLegStyle.entries.size)]
+            val armor = RobotArmorFinish.entries[rnd.nextInt(RobotArmorFinish.entries.size)]
+            val anim = RobotAnimMode.entries[rnd.nextInt(RobotAnimMode.entries.size)]
+            val pickedAccent = WatchFaceSpec.ACCENT_PALETTE[rnd.nextInt(WatchFaceSpec.ACCENT_PALETTE.size)].second
+            val newName = "Custom Bot ${10 + rnd.nextInt(89)}"
             currentSpec = currentSpec.copy(
                 id = WatchFaceSpec.idFromName(newName),
                 name = newName,
                 robotEnabled = true,
                 robotHead = head,
+                robotEyes = eyes,
+                robotHeadTop = top,
                 robotBody = body,
-                robotArms = arm,
+                robotChestCore = core,
+                robotBackGear = back,
+                robotArms = leftArm,
+                robotRightArm = rightArm,
                 robotLegs = leg,
                 robotArmor = armor,
                 robotAnim = anim,
@@ -436,7 +471,7 @@ class WatchFaceStudioController(
             )
             applySpecToUi(currentSpec)
             showStatus(
-                "Built ${armor.label} Robot (${head.label} · ${body.label} · ${arm.label} · ${leg.label})!",
+                "Randomized: L=${leftArm.label}, R=${rightArm.label}, ${head.label} + ${back.label}!",
                 isError = false
             )
         }
@@ -448,6 +483,7 @@ class WatchFaceStudioController(
                 name = name,
                 id = WatchFaceSpec.idFromName(name)
             )
+            b.tvBuilderSummary.text = name
             b.tvStudioPackageId.text = "Package: ${currentSpec.packageName} · v1.0.${currentSpec.versionCode}"
         }
 
@@ -702,6 +738,176 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun populateBuilderCategoryBar() {
+        b.chipGroupBuilderCategory.removeAllViews()
+        BuilderCategory.entries.forEach { cat ->
+            val chip = Chip(context).apply {
+                text = cat.label
+                isCheckable = true
+                tag = cat
+                isChecked = cat == activeCategory
+                setOnClickListener { selectCategory(cat) }
+            }
+            b.chipGroupBuilderCategory.addView(chip)
+        }
+    }
+
+    private fun selectCategory(cat: BuilderCategory) {
+        activeCategory = cat
+        selectChipByTag(b.chipGroupBuilderCategory, cat)
+        when (cat) {
+            BuilderCategory.STYLE -> {
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.VISIBLE
+                b.panelWatchFaceSettings.visibility = View.GONE
+            }
+            BuilderCategory.WATCH -> {
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.VISIBLE
+            }
+            else -> {
+                b.panelRobotVisualPicker.visibility = View.VISIBLE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.GONE
+                b.tvRobotCategoryTitle.text = cat.heading
+                when (cat) {
+                    BuilderCategory.LEFT_ARM -> {
+                        b.btnRobotMirrorArms.visibility = View.VISIBLE
+                        b.btnRobotMirrorArms.text = "Copy L → R"
+                    }
+                    BuilderCategory.RIGHT_ARM -> {
+                        b.btnRobotMirrorArms.visibility = View.VISIBLE
+                        b.btnRobotMirrorArms.text = "Copy R → L"
+                    }
+                    else -> b.btnRobotMirrorArms.visibility = View.GONE
+                }
+                renderVisualPartGrid()
+            }
+        }
+        b.scrollBuilderWorkbench.scrollTo(0, 0)
+    }
+
+    private fun renderVisualPartGrid() {
+        val grid = b.gridRobotParts
+        grid.removeAllViews()
+        val dp = context.resources.displayMetrics.density
+        val thumbPx = (64 * dp).toInt().coerceIn(72, 160)
+
+        fun addTile(label: String, thumb: Bitmap, selected: Boolean, onSelect: () -> Unit) {
+            val card = MaterialCardView(context).apply {
+                radius = 12f * dp
+                strokeWidth = ((if (selected) 2.5f else 1f) * dp).toInt()
+                strokeColor = ContextCompat.getColor(
+                    context,
+                    if (selected) R.color.accent_primary else R.color.border_subtle
+                )
+                setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (selected) R.color.bg_surface_alt else R.color.bg_surface
+                    )
+                )
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    val m = (4 * dp).toInt()
+                    setMargins(m, m, m, m)
+                }
+                setOnClickListener {
+                    ensureRobotSwitchOn()
+                    onSelect()
+                    refreshPreview()
+                    renderVisualPartGrid()
+                }
+            }
+
+            val inner = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                val p = (6 * dp).toInt()
+                setPadding(p, p, p, p)
+            }
+
+            val iv = ImageView(context).apply {
+                setImageBitmap(thumb)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = LinearLayout.LayoutParams((58 * dp).toInt(), (58 * dp).toInt())
+                contentDescription = label
+            }
+            val tv = TextView(context).apply {
+                text = label
+                gravity = Gravity.CENTER
+                maxLines = 1
+                textSize = 11f
+                setTextColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (selected) R.color.accent_primary else R.color.text_primary
+                    )
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (3 * dp).toInt() }
+            }
+            inner.addView(iv)
+            inner.addView(tv)
+            card.addView(inner)
+            grid.addView(card)
+        }
+
+        when (activeCategory) {
+            BuilderCategory.LEFT_ARM -> RobotArmStyle.entries.forEach { arm ->
+                addTile(arm.label, RobotArtworkRenderer.renderArmThumbnail(currentSpec, arm, isRight = false, thumbPx), currentSpec.robotArms == arm) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotArms = arm)
+                }
+            }
+            BuilderCategory.RIGHT_ARM -> RobotArmStyle.entries.forEach { arm ->
+                addTile(arm.label, RobotArtworkRenderer.renderArmThumbnail(currentSpec, arm, isRight = true, thumbPx), currentSpec.robotRightArm == arm) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotRightArm = arm)
+                }
+            }
+            BuilderCategory.HEAD -> RobotHeadStyle.entries.forEach { head ->
+                addTile(head.label, RobotArtworkRenderer.renderHeadThumbnail(currentSpec, head, thumbPx), currentSpec.robotHead == head) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotHead = head)
+                }
+            }
+            BuilderCategory.EYES -> RobotEyeStyle.entries.forEach { eyes ->
+                addTile(eyes.label, RobotArtworkRenderer.renderEyesThumbnail(currentSpec, eyes, thumbPx), currentSpec.robotEyes == eyes) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotEyes = eyes)
+                }
+            }
+            BuilderCategory.HEAD_TOP -> RobotHeadTopStyle.entries.forEach { top ->
+                addTile(top.label, RobotArtworkRenderer.renderHeadTopThumbnail(currentSpec, top, thumbPx), currentSpec.robotHeadTop == top) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotHeadTop = top)
+                }
+            }
+            BuilderCategory.BODY -> RobotBodyStyle.entries.forEach { body ->
+                addTile(body.label, RobotArtworkRenderer.renderBodyThumbnail(currentSpec, body, thumbPx), currentSpec.robotBody == body) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotBody = body)
+                }
+            }
+            BuilderCategory.CHEST_CORE -> RobotChestCoreStyle.entries.forEach { core ->
+                addTile(core.label, RobotArtworkRenderer.renderCoreThumbnail(currentSpec, core, thumbPx), currentSpec.robotChestCore == core) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotChestCore = core)
+                }
+            }
+            BuilderCategory.BACK_GEAR -> RobotBackGearStyle.entries.forEach { gear ->
+                addTile(gear.label, RobotArtworkRenderer.renderBackGearThumbnail(currentSpec, gear, thumbPx), currentSpec.robotBackGear == gear) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotBackGear = gear)
+                }
+            }
+            BuilderCategory.LEGS -> RobotLegStyle.entries.forEach { legs ->
+                addTile(legs.label, RobotArtworkRenderer.renderLegsThumbnail(currentSpec, legs, thumbPx), currentSpec.robotLegs == legs) {
+                    currentSpec = currentSpec.copy(robotEnabled = true, robotLegs = legs)
+                }
+            }
+            BuilderCategory.STYLE, BuilderCategory.WATCH -> Unit
+        }
+    }
+
     private fun populateRobotChips() {
         b.chipGroupRobotPresets.removeAllViews()
         WatchFaceSpec.ROBOT_PRESETS.forEach { (label, presetSpec) ->
@@ -713,70 +919,10 @@ class WatchFaceStudioController(
                 setOnClickListener {
                     currentSpec = presetSpec.copy(versionCode = 1)
                     applySpecToUi(currentSpec)
-                    showStatus("Loaded '$label' robot — swap Head, Body, Arms, Legs or tap 'Test in 60 FPS Preview'!", isError = false)
+                    showStatus("Loaded '$label' — tap L-Arm, R-Arm, Head, Eyes, Top, Body, Core, Back or Legs!", isError = false)
                 }
             }
             b.chipGroupRobotPresets.addView(chip)
-        }
-
-        b.chipGroupRobotHead.removeAllViews()
-        RobotHeadStyle.entries.forEach { head ->
-            val chip = Chip(context).apply {
-                text = head.label
-                isCheckable = true
-                tag = head
-                setOnClickListener {
-                    currentSpec = currentSpec.copy(robotEnabled = true, robotHead = head)
-                    ensureRobotSwitchOn()
-                    refreshPreview()
-                }
-            }
-            b.chipGroupRobotHead.addView(chip)
-        }
-
-        b.chipGroupRobotBody.removeAllViews()
-        RobotBodyStyle.entries.forEach { body ->
-            val chip = Chip(context).apply {
-                text = body.label
-                isCheckable = true
-                tag = body
-                setOnClickListener {
-                    currentSpec = currentSpec.copy(robotEnabled = true, robotBody = body)
-                    ensureRobotSwitchOn()
-                    refreshPreview()
-                }
-            }
-            b.chipGroupRobotBody.addView(chip)
-        }
-
-        b.chipGroupRobotArms.removeAllViews()
-        RobotArmStyle.entries.forEach { arms ->
-            val chip = Chip(context).apply {
-                text = arms.label
-                isCheckable = true
-                tag = arms
-                setOnClickListener {
-                    currentSpec = currentSpec.copy(robotEnabled = true, robotArms = arms)
-                    ensureRobotSwitchOn()
-                    refreshPreview()
-                }
-            }
-            b.chipGroupRobotArms.addView(chip)
-        }
-
-        b.chipGroupRobotLegs.removeAllViews()
-        RobotLegStyle.entries.forEach { legs ->
-            val chip = Chip(context).apply {
-                text = legs.label
-                isCheckable = true
-                tag = legs
-                setOnClickListener {
-                    currentSpec = currentSpec.copy(robotEnabled = true, robotLegs = legs)
-                    ensureRobotSwitchOn()
-                    refreshPreview()
-                }
-            }
-            b.chipGroupRobotLegs.addView(chip)
         }
 
         b.chipGroupRobotArmor.removeAllViews()
@@ -796,6 +942,23 @@ class WatchFaceStudioController(
             b.chipGroupRobotArmor.addView(chip)
         }
 
+        b.chipGroupRobotGlow.removeAllViews()
+        WatchFaceSpec.ACCENT_PALETTE.forEach { (label, hex) ->
+            val chip = Chip(context).apply {
+                text = label
+                isCheckable = true
+                tag = hex
+                chipStrokeWidth = 2f
+                chipStrokeColor = ColorStateList.valueOf(Color.parseColor(hex))
+                setOnClickListener {
+                    currentSpec = currentSpec.copy(accentColorHex = hex)
+                    syncAccentChips(hex)
+                    refreshPreview()
+                }
+            }
+            b.chipGroupRobotGlow.addView(chip)
+        }
+
         b.chipGroupRobotAnim.removeAllViews()
         RobotAnimMode.entries.forEach { anim ->
             val chip = Chip(context).apply {
@@ -812,11 +975,22 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun syncAccentChips(hex: String) {
+        for (i in 0 until b.chipGroupAccentColor.childCount) {
+            val c = b.chipGroupAccentColor.getChildAt(i) as? Chip ?: continue
+            c.isChecked = (c.tag as? String).equals(hex, ignoreCase = true)
+        }
+        for (i in 0 until b.chipGroupRobotGlow.childCount) {
+            val c = b.chipGroupRobotGlow.getChildAt(i) as? Chip ?: continue
+            c.isChecked = (c.tag as? String).equals(hex, ignoreCase = true)
+        }
+    }
+
     private fun ensureRobotSwitchOn() {
         if (!b.switchStudioRobotEnabled.isChecked) {
             suppressUiSync = true
             b.switchStudioRobotEnabled.isChecked = true
-            b.layoutRobotPartPickers.alpha = 1.0f
+            b.gridRobotParts.alpha = 1.0f
             suppressUiSync = false
         }
     }
@@ -1050,6 +1224,7 @@ class WatchFaceStudioController(
         suppressUiSync = true
         try {
             b.etStudioFaceName.setText(spec.name)
+            b.tvBuilderSummary.text = spec.name
             b.tvStudioPackageId.text = "Package: ${spec.packageName} · v1.0.${spec.versionCode}"
             b.etStudioSignature.setText(spec.customSignature)
             when (spec.clockStyle) {
@@ -1075,11 +1250,7 @@ class WatchFaceStudioController(
             b.chipGroupRightComplication.alpha = compAlpha
 
             b.switchStudioRobotEnabled.isChecked = spec.robotEnabled
-            b.layoutRobotPartPickers.alpha = if (spec.robotEnabled) 1.0f else 0.45f
-            selectChipByTag(b.chipGroupRobotHead, spec.robotHead)
-            selectChipByTag(b.chipGroupRobotBody, spec.robotBody)
-            selectChipByTag(b.chipGroupRobotArms, spec.robotArms)
-            selectChipByTag(b.chipGroupRobotLegs, spec.robotLegs)
+            b.gridRobotParts.alpha = if (spec.robotEnabled) 1.0f else 0.45f
             selectChipByTag(b.chipGroupRobotArmor, spec.robotArmor)
             selectChipByTag(b.chipGroupRobotAnim, spec.robotAnim)
 
@@ -1092,16 +1263,16 @@ class WatchFaceStudioController(
             selectChipByTag(b.chipGroupLeftComplication, spec.leftComplication)
             selectChipByTag(b.chipGroupRightComplication, spec.rightComplication)
 
-            for (i in 0 until b.chipGroupAccentColor.childCount) {
-                val c = b.chipGroupAccentColor.getChildAt(i) as? Chip ?: continue
-                c.isChecked = (c.tag as? String).equals(spec.accentColorHex, ignoreCase = true)
-            }
+            syncAccentChips(spec.accentColorHex)
             for (i in 0 until b.chipGroupTimeColor.childCount) {
                 val c = b.chipGroupTimeColor.getChildAt(i) as? Chip ?: continue
                 c.isChecked = (c.tag as? String).equals(spec.timeColorHex, ignoreCase = true)
             }
         } finally {
             suppressUiSync = false
+        }
+        if (activeCategory != BuilderCategory.STYLE && activeCategory != BuilderCategory.WATCH) {
+            renderVisualPartGrid()
         }
         refreshPreview()
     }

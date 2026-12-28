@@ -93,30 +93,72 @@ enum class ComplicationPreset(
 }
 
 enum class RobotHeadStyle(val label: String) {
-    CLASSIC_VISOR("Classic Visor"),
-    MECH_COMMANDER("Mech V-Fin"),
-    CYCLOPS_DOME("Cyclops Dome"),
-    CYBER_NINJA("Cyber Hood"),
+    CLASSIC_VISOR("Rounded Helm"),
+    MECH_COMMANDER("Angular Mech"),
+    CYCLOPS_DOME("Astro Dome"),
+    CYBER_NINJA("Stealth Hood"),
     TV_RETRO("Retro CRT"),
-    CROWN_TITAN("Titan Crown")
+    CROWN_TITAN("Titan Skull")
+}
+
+enum class RobotEyeStyle(val label: String) {
+    TWIN_OPTICS("Twin Optics"),
+    FIERCE_SLIT("Fierce Slit"),
+    CYCLOPS_LENS("Cyclops Lens"),
+    HAPPY_CRT("Happy ^ ^"),
+    CYLON_BAR("Scanner Bar"),
+    TRI_SENSOR("Tri-Sensor"),
+    LASER_CROSS("Target Cross")
+}
+
+enum class RobotHeadTopStyle(val label: String) {
+    NONE("Clean Top"),
+    RADIO_ANTENNA("Radio Orb"),
+    MECH_V_FIN("Mech V-Fin"),
+    TWIN_HORNS("Titan Horns"),
+    BUNNY_EARS("Dual Aerials"),
+    RADAR_DISH("Radar Dish"),
+    CROWN_SPIKES("Crown Fin")
 }
 
 enum class RobotBodyStyle(val label: String) {
+    ARC_REACTOR("Sculpted Chest"),
+    HEAVY_ARMOR("Heavy Fortress"),
+    RETRO_CONSOLE("Retro Chassis"),
+    STEALTH_CARBON("Stealth V-Plate"),
+    JETPACK_AERO("Aero Torso"),
+    BATTERY_TANK("Industrial Box")
+}
+
+enum class RobotChestCoreStyle(val label: String) {
     ARC_REACTOR("Arc Reactor"),
-    HEAVY_ARMOR("Heavy Mech"),
-    RETRO_CONSOLE("Retro Panel"),
-    STEALTH_CARBON("Stealth Core"),
-    JETPACK_AERO("Aero Jetpack"),
-    BATTERY_TANK("Power Cell")
+    TRI_CORE("Tri-Core"),
+    PLASMA_TUBE("Plasma Cell"),
+    ANALOG_GAUGE("Retro Console"),
+    CHEVRON_ENERGY("Stealth V-Glow"),
+    HEART_PULSE("Pulse Core"),
+    NONE("Armor Only")
+}
+
+enum class RobotBackGearStyle(val label: String) {
+    NONE("No Back Gear"),
+    JETPACK_WINGS("Jetpack Wings"),
+    SHOULDER_CANNONS("Shoulder Guns"),
+    HEAVY_PAULDRONS("Heavy Pauldrons"),
+    SOLAR_PANELS("Solar Wings"),
+    ROCKET_PODS("Missile Pods"),
+    CYBER_HALO("Energy Halo")
 }
 
 enum class RobotArmStyle(val label: String) {
-    CLASSIC_CLAW("Classic Claws"),
+    CLASSIC_CLAW("Classic Claw"),
     MECH_BLASTER("Plasma Cannon"),
-    HYDRAULIC_FIST("Heavy Fists"),
-    LASER_BLADE("Energy Blades"),
-    TENTACLE_FLEX("Flex Coils"),
-    SHIELD_KNIGHT("Aegis Shields")
+    HYDRAULIC_FIST("Heavy Fist"),
+    LASER_BLADE("Energy Blade"),
+    TENTACLE_FLEX("Flex Coil"),
+    SHIELD_KNIGHT("Aegis Shield"),
+    POWER_DRILL("Power Drill"),
+    GRAPPLE_HOOK("Grapple Claw")
 }
 
 enum class RobotLegStyle(val label: String) {
@@ -180,14 +222,19 @@ data class WatchFaceSpec(
     val customSignature: String = "",
     val leftComplication: ComplicationPreset = ComplicationPreset.STEPS,
     val rightComplication: ComplicationPreset = ComplicationPreset.BATTERY,
-    // v2.4.0 Modular Robot Builder fields
+    // v2.4.0 + v2.5.0 Individual Modular Robot Builder fields
     val robotEnabled: Boolean = false,
     val robotHead: RobotHeadStyle = RobotHeadStyle.CLASSIC_VISOR,
     val robotBody: RobotBodyStyle = RobotBodyStyle.ARC_REACTOR,
-    val robotArms: RobotArmStyle = RobotArmStyle.CLASSIC_CLAW,
+    val robotArms: RobotArmStyle = RobotArmStyle.CLASSIC_CLAW,       // Left Arm
     val robotLegs: RobotLegStyle = RobotLegStyle.STANDARD_MECH,
     val robotArmor: RobotArmorFinish = RobotArmorFinish.TITANIUM_SILVER,
-    val robotAnim: RobotAnimMode = RobotAnimMode.IDLE_BREATHE
+    val robotAnim: RobotAnimMode = RobotAnimMode.IDLE_BREATHE,
+    val robotRightArm: RobotArmStyle = robotArms,                    // Independent Right Arm!
+    val robotEyes: RobotEyeStyle = RobotEyeStyle.TWIN_OPTICS,
+    val robotHeadTop: RobotHeadTopStyle = RobotHeadTopStyle.RADIO_ANTENNA,
+    val robotChestCore: RobotChestCoreStyle = RobotChestCoreStyle.ARC_REACTOR,
+    val robotBackGear: RobotBackGearStyle = RobotBackGearStyle.NONE
 ) {
     /**
      * Effective outer ring mode (keeps legacy `showBatteryArc = false` callers working seamlessly).
@@ -379,8 +426,13 @@ data class WatchFaceSpec(
                 showComplications = true,
                 robotEnabled = true,
                 robotHead = RobotHeadStyle.MECH_COMMANDER,
+                robotEyes = RobotEyeStyle.FIERCE_SLIT,
+                robotHeadTop = RobotHeadTopStyle.MECH_V_FIN,
                 robotBody = RobotBodyStyle.HEAVY_ARMOR,
-                robotArms = RobotArmStyle.MECH_BLASTER,
+                robotChestCore = RobotChestCoreStyle.ARC_REACTOR,
+                robotBackGear = RobotBackGearStyle.JETPACK_WINGS,
+                robotArms = RobotArmStyle.SHIELD_KNIGHT,
+                robotRightArm = RobotArmStyle.MECH_BLASTER,
                 robotLegs = RobotLegStyle.JET_THRUSTERS,
                 robotArmor = RobotArmorFinish.COBALT_MECH,
                 robotAnim = RobotAnimMode.POWER_HOVER
@@ -404,8 +456,13 @@ data class WatchFaceSpec(
                 showComplications = false,
                 robotEnabled = true,
                 robotHead = RobotHeadStyle.TV_RETRO,
+                robotEyes = RobotEyeStyle.HAPPY_CRT,
+                robotHeadTop = RobotHeadTopStyle.BUNNY_EARS,
                 robotBody = RobotBodyStyle.RETRO_CONSOLE,
+                robotChestCore = RobotChestCoreStyle.ANALOG_GAUGE,
+                robotBackGear = RobotBackGearStyle.NONE,
                 robotArms = RobotArmStyle.CLASSIC_CLAW,
+                robotRightArm = RobotArmStyle.CLASSIC_CLAW,
                 robotLegs = RobotLegStyle.SPRING_BOUNCE,
                 robotArmor = RobotArmorFinish.TITANIUM_SILVER,
                 robotAnim = RobotAnimMode.HAPPY_WAVE
@@ -429,8 +486,13 @@ data class WatchFaceSpec(
                 showComplications = true,
                 robotEnabled = true,
                 robotHead = RobotHeadStyle.CYBER_NINJA,
+                robotEyes = RobotEyeStyle.CYLON_BAR,
+                robotHeadTop = RobotHeadTopStyle.TWIN_HORNS,
                 robotBody = RobotBodyStyle.STEALTH_CARBON,
+                robotChestCore = RobotChestCoreStyle.CHEVRON_ENERGY,
+                robotBackGear = RobotBackGearStyle.CYBER_HALO,
                 robotArms = RobotArmStyle.LASER_BLADE,
+                robotRightArm = RobotArmStyle.GRAPPLE_HOOK,
                 robotLegs = RobotLegStyle.STANDARD_MECH,
                 robotArmor = RobotArmorFinish.OBSIDIAN_STEALTH,
                 robotAnim = RobotAnimMode.GYRO_TILT
@@ -454,8 +516,13 @@ data class WatchFaceSpec(
                 showComplications = false,
                 robotEnabled = true,
                 robotHead = RobotHeadStyle.CYCLOPS_DOME,
+                robotEyes = RobotEyeStyle.CYCLOPS_LENS,
+                robotHeadTop = RobotHeadTopStyle.RADAR_DISH,
                 robotBody = RobotBodyStyle.JETPACK_AERO,
+                robotChestCore = RobotChestCoreStyle.PLASMA_TUBE,
+                robotBackGear = RobotBackGearStyle.SOLAR_PANELS,
                 robotArms = RobotArmStyle.TENTACLE_FLEX,
+                robotRightArm = RobotArmStyle.POWER_DRILL,
                 robotLegs = RobotLegStyle.MONOWHEEL,
                 robotArmor = RobotArmorFinish.SOLAR_GOLD,
                 robotAnim = RobotAnimMode.IDLE_BREATHE
@@ -483,7 +550,7 @@ data class WatchFaceSpec(
 
 /**
  * Persists custom watch face drafts in SharedPreferences using a pure-Kotlin format
- * (100% backward-compatible with v1 18-col, v2.3 28-col, and v2.4 35-col Robot Builder drafts).
+ * (100% backward-compatible with v1 18-col, v2.3 28-col, v2.4 35-col, and v2.5 40-col Robot Builder drafts).
  */
 class WatchFaceDraftStore(context: Context) {
 
@@ -555,7 +622,13 @@ class WatchFaceDraftStore(context: Context) {
                     s.robotArms.name,
                     s.robotLegs.name,
                     s.robotArmor.name,
-                    s.robotAnim.name
+                    s.robotAnim.name,
+                    // v2.5.0 Individual Robot Component columns (35..39)
+                    s.robotRightArm.name,
+                    s.robotEyes.name,
+                    s.robotHeadTop.name,
+                    s.robotChestCore.name,
+                    s.robotBackGear.name
                 ).joinToString("|")
             }
         }
@@ -572,6 +645,10 @@ class WatchFaceDraftStore(context: Context) {
                         val outerRing = c.getOrNull(20)?.let {
                             runCatching { OuterRingMode.valueOf(it) }.getOrNull()
                         } ?: if (legacyBatArc) OuterRingMode.BATTERY_ARC else OuterRingMode.NONE
+                        val leftArm = c.getOrNull(31)?.let { runCatching { RobotArmStyle.valueOf(it) }.getOrNull() }
+                            ?: RobotArmStyle.CLASSIC_CLAW
+                        val rightArm = c.getOrNull(35)?.let { runCatching { RobotArmStyle.valueOf(it) }.getOrNull() }
+                            ?: leftArm
                         WatchFaceSpec(
                             id = unesc(c[0]),
                             name = unesc(c[1]),
@@ -604,10 +681,15 @@ class WatchFaceDraftStore(context: Context) {
                             robotEnabled = c.getOrNull(28) == "1",
                             robotHead = c.getOrNull(29)?.let { runCatching { RobotHeadStyle.valueOf(it) }.getOrNull() } ?: RobotHeadStyle.CLASSIC_VISOR,
                             robotBody = c.getOrNull(30)?.let { runCatching { RobotBodyStyle.valueOf(it) }.getOrNull() } ?: RobotBodyStyle.ARC_REACTOR,
-                            robotArms = c.getOrNull(31)?.let { runCatching { RobotArmStyle.valueOf(it) }.getOrNull() } ?: RobotArmStyle.CLASSIC_CLAW,
+                            robotArms = leftArm,
                             robotLegs = c.getOrNull(32)?.let { runCatching { RobotLegStyle.valueOf(it) }.getOrNull() } ?: RobotLegStyle.STANDARD_MECH,
                             robotArmor = c.getOrNull(33)?.let { runCatching { RobotArmorFinish.valueOf(it) }.getOrNull() } ?: RobotArmorFinish.TITANIUM_SILVER,
-                            robotAnim = c.getOrNull(34)?.let { runCatching { RobotAnimMode.valueOf(it) }.getOrNull() } ?: RobotAnimMode.IDLE_BREATHE
+                            robotAnim = c.getOrNull(34)?.let { runCatching { RobotAnimMode.valueOf(it) }.getOrNull() } ?: RobotAnimMode.IDLE_BREATHE,
+                            robotRightArm = rightArm,
+                            robotEyes = c.getOrNull(36)?.let { runCatching { RobotEyeStyle.valueOf(it) }.getOrNull() } ?: RobotEyeStyle.TWIN_OPTICS,
+                            robotHeadTop = c.getOrNull(37)?.let { runCatching { RobotHeadTopStyle.valueOf(it) }.getOrNull() } ?: RobotHeadTopStyle.RADIO_ANTENNA,
+                            robotChestCore = c.getOrNull(38)?.let { runCatching { RobotChestCoreStyle.valueOf(it) }.getOrNull() } ?: RobotChestCoreStyle.ARC_REACTOR,
+                            robotBackGear = c.getOrNull(39)?.let { runCatching { RobotBackGearStyle.valueOf(it) }.getOrNull() } ?: RobotBackGearStyle.NONE
                         )
                     }.getOrNull()
                 }

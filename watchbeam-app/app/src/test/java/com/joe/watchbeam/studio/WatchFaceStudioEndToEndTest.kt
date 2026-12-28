@@ -245,6 +245,11 @@ class WatchFaceStudioEndToEndTest {
             robotHead = RobotHeadStyle.CYBER_NINJA,
             robotBody = RobotBodyStyle.JETPACK_AERO,
             robotArms = RobotArmStyle.LASER_BLADE,
+            robotRightArm = RobotArmStyle.POWER_DRILL,
+            robotEyes = RobotEyeStyle.LASER_CROSS,
+            robotHeadTop = RobotHeadTopStyle.CROWN_SPIKES,
+            robotChestCore = RobotChestCoreStyle.TRI_CORE,
+            robotBackGear = RobotBackGearStyle.SHOULDER_CANNONS,
             robotLegs = RobotLegStyle.SPIDER_WALKER,
             robotArmor = RobotArmorFinish.CRIMSON_PRIME,
             robotAnim = RobotAnimMode.GYRO_TILT

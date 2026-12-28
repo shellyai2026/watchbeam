@@ -209,7 +209,13 @@ object WffXmlGenerator {
         sb.appendLine("""                <Image resource="part_legs" />""")
         sb.appendLine("""            </PartImage>""")
 
-        // 2. Left Arm (pivoted at shoulder)
+        // 2. Body / Torso + Back Gear (behind arms so Jetpack Wings / Shoulder Guns sit naturally behind shoulders)
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.BODY_X}" y="${RobotArtworkRenderer.BODY_Y}" width="${RobotArtworkRenderer.BODY_W}" height="${RobotArtworkRenderer.BODY_H}" alpha="255">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.BODY_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Image resource="part_body" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 3. Left Arm (pivoted at shoulder)
         sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.ARM_LEFT_X}" y="${RobotArtworkRenderer.ARM_LEFT_Y}" width="${RobotArtworkRenderer.ARM_W}" height="${RobotArtworkRenderer.ARM_H}" pivotX="${RobotArtworkRenderer.ARM_LEFT_PIVOT_X}" pivotY="${RobotArtworkRenderer.ARM_PIVOT_Y}" alpha="255">""")
         sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.ARM_LEFT_Y} + $bobExpr" />""")
         sb.appendLine("""                <Transform target="angle" value="$leftArmAngleExpr" />""")
@@ -219,7 +225,7 @@ object WffXmlGenerator {
         sb.appendLine("""                <Image resource="part_arm_left" />""")
         sb.appendLine("""            </PartImage>""")
 
-        // 3. Right Arm (pivoted at shoulder)
+        // 4. Right Arm (pivoted at shoulder)
         sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.ARM_RIGHT_X}" y="${RobotArtworkRenderer.ARM_RIGHT_Y}" width="${RobotArtworkRenderer.ARM_W}" height="${RobotArtworkRenderer.ARM_H}" pivotX="${RobotArtworkRenderer.ARM_RIGHT_PIVOT_X}" pivotY="${RobotArtworkRenderer.ARM_PIVOT_Y}" alpha="255">""")
         sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.ARM_RIGHT_Y} + $bobExpr" />""")
         sb.appendLine("""                <Transform target="angle" value="$rightArmAngleExpr" />""")
@@ -227,12 +233,6 @@ object WffXmlGenerator {
             sb.appendLine("""                <Gyro angle="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.55" />""")
         }
         sb.appendLine("""                <Image resource="part_arm_right" />""")
-        sb.appendLine("""            </PartImage>""")
-
-        // 4. Body / Torso
-        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.BODY_X}" y="${RobotArtworkRenderer.BODY_Y}" width="${RobotArtworkRenderer.BODY_W}" height="${RobotArtworkRenderer.BODY_H}" alpha="255">""")
-        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.BODY_Y} + $bobExpr" />""")
-        sb.appendLine("""                <Image resource="part_body" />""")
         sb.appendLine("""            </PartImage>""")
 
         // 5. Head (pivoted at neck)
