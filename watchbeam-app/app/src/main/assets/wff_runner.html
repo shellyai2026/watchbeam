@@ -458,11 +458,13 @@
     } else if (tag === "PartDraw") {
       g2d.translate(props.x, props.y);
       for (const sh of Array.from(el.children)) {
-        if (!["RoundRectangle","Rectangle","Ellipse","Line"].includes(sh.tagName)) continue;
+        if (!["RoundRectangle","Rectangle","Ellipse","Line","Arc"].includes(sh.tagName)) continue;
         const sp = {
           x: Number(sh.getAttribute("x")||0), y: Number(sh.getAttribute("y")||0),
           width: Number(sh.getAttribute("width")||0), height: Number(sh.getAttribute("height")||0),
           cornerRadiusX: Number(sh.getAttribute("cornerRadiusX")||0),
+          centerX: Number(sh.getAttribute("centerX")||0), centerY: Number(sh.getAttribute("centerY")||0),
+          startAngle: Number(sh.getAttribute("startAngle")||0), endAngle: Number(sh.getAttribute("endAngle")||360),
         };
         applyModifiers(sh, sp, ctx);
         const fillEl = getDirect(sh, "Fill")[0];
@@ -471,9 +473,19 @@
         if (sh.tagName === "RoundRectangle" && sp.width > 0 && sp.height > 0) drawRoundRect(sp.x, sp.y, sp.width, sp.height, sp.cornerRadiusX);
         else if (sh.tagName === "Rectangle") g2d.rect(sp.x, sp.y, sp.width, sp.height);
         else if (sh.tagName === "Ellipse") g2d.ellipse(sp.x + sp.width/2, sp.y + sp.height/2, Math.max(0, sp.width/2), Math.max(0, sp.height/2), 0, 0, Math.PI*2);
-        else if (sh.tagName === "Line") { g2d.moveTo(Number(sh.getAttribute("startX")||0), Number(sh.getAttribute("startY")||0)); g2d.lineTo(Number(sh.getAttribute("endX")||0), Number(sh.getAttribute("endY")||0)); }
+        else if (sh.tagName === "Arc") {
+          const rx = Math.max(0, sp.width / 2), ry = Math.max(0, sp.height / 2);
+          const sa = (sp.startAngle - 90) * Math.PI / 180;
+          const ea = (sp.endAngle - 90) * Math.PI / 180;
+          if (Math.abs(ea - sa) > 0.001) g2d.ellipse(sp.centerX, sp.centerY, rx, ry, 0, sa, ea, ea < sa);
+        } else if (sh.tagName === "Line") { g2d.moveTo(Number(sh.getAttribute("startX")||0), Number(sh.getAttribute("startY")||0)); g2d.lineTo(Number(sh.getAttribute("endX")||0), Number(sh.getAttribute("endY")||0)); }
         if (fillEl) { g2d.fillStyle = resolveColor(fillEl.getAttribute("color"), ctx); g2d.fill(); }
-        if (strokeEl) { g2d.strokeStyle = resolveColor(strokeEl.getAttribute("color"), ctx); g2d.lineWidth = Number(strokeEl.getAttribute("thickness")||1); g2d.stroke(); }
+        if (strokeEl) {
+          g2d.strokeStyle = resolveColor(strokeEl.getAttribute("color"), ctx);
+          g2d.lineWidth = Number(strokeEl.getAttribute("thickness")||1);
+          g2d.lineCap = (strokeEl.getAttribute("cap") || "").toUpperCase() === "ROUND" ? "round" : "butt";
+          g2d.stroke();
+        }
       }
     } else if (tag === "PartText") {
       const textEl = getDirect(el, "Text")[0];
@@ -492,7 +504,15 @@
             else if (n.nodeType === 1 && n.tagName === "Parameter") params.push(evalExpr(n.getAttribute("expression"), ctx));
           }
           let pi = 0;
-          txt = fmt.replace(/%%|%[dsf]/g, m => m === "%%" ? "%" : m === "%d" ? String(Math.round(Number(params[pi++] || 0))) : String(params[pi++] ?? ""));
+          txt = fmt.replace(/%%|%0?(\d+)?[dsf]/g, (m, padW) => {
+            if (m === "%%") return "%";
+            const rawVal = params[pi++];
+            if (m.endsWith("d")) {
+              const str = String(Math.round(Number(rawVal || 0)));
+              return padW ? str.padStart(parseInt(padW, 10), "0") : str;
+            }
+            return String(rawVal ?? "");
+          });
         } else txt = fontEl.textContent.trim();
         g2d.font = `${fw} ${size}px system-ui, Roboto, sans-serif`;
         g2d.fillStyle = resolveColor(fontEl.getAttribute("color"), ctx);
@@ -509,9 +529,11 @@
         const tx = Number(tt.getAttribute("x")||0), ty = Number(tt.getAttribute("y")||0);
         const tw = Number(tt.getAttribute("width")||props.width), th = Number(tt.getAttribute("height")||props.height);
         const fmt = tt.getAttribute("format") || "hh:mm";
+        const is12 = tt.getAttribute("hourFormat") === "12";
         const size = Number(fontEl.getAttribute("size")||22);
         const pad = n => String(Math.floor(n)).padStart(2, "0");
-        const str = fmt.replace("hh", pad(ctx.vars.HOUR_0_23)).replace("HH", pad(ctx.vars.HOUR_0_23)).replace("mm", pad(ctx.vars.MINUTE)).replace("ss", pad(ctx.vars.SECOND));
+        const hrVal = is12 ? ctx.vars.HOUR_1_12 : ctx.vars.HOUR_0_23;
+        const str = fmt.replace("hh", pad(hrVal)).replace("HH", pad(hrVal)).replace("mm", pad(ctx.vars.MINUTE)).replace("ss", pad(ctx.vars.SECOND));
         g2d.font = `700 ${size}px system-ui, Roboto, sans-serif`;
         g2d.fillStyle = resolveColor(fontEl.getAttribute("color"), ctx);
         g2d.textBaseline = "middle";
@@ -557,9 +579,10 @@
       vars: {
         HOUR_0_23: h24, HOUR_0_11: h24 % 12, HOUR_1_12: (h24 % 12) || 12,
         MINUTE: m, MINUTE_SECOND: m + sF / 60, SECOND: Math.floor(sF), SECOND_MILLISECOND: sF,
-        DAY: nowDate.getDate(), DAY_OF_WEEK_S: days[nowDate.getDay()], MONTH_S: months[nowDate.getMonth()],
+        DAY: nowDate.getDate(), MONTH: nowDate.getMonth() + 1, DAY_OF_WEEK_S: days[nowDate.getDay()], MONTH_S: months[nowDate.getMonth()],
         STEP_COUNT: state.steps, BATTERY_PERCENT: state.battery, HEART_RATE: state.hr,
         ACCELEROMETER_ANGLE_X: state.gyroX, ACCELEROMETER_ANGLE_Y: state.gyroY,
+        "WEATHER.IS_AVAILABLE": 1, "WEATHER.TEMPERATURE_UNIT": 1, "WEATHER.TEMPERATURE": 25, "WEATHER.CONDITION_NAME": "Sunny",
       },
       getConfigVal(id, idx) {
         const cfg = state.configs.find(c => c.id === id);

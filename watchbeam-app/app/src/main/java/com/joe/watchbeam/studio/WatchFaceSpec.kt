@@ -92,6 +92,64 @@ enum class ComplicationPreset(
     )
 }
 
+enum class RobotHeadStyle(val label: String) {
+    CLASSIC_VISOR("Classic Visor"),
+    MECH_COMMANDER("Mech V-Fin"),
+    CYCLOPS_DOME("Cyclops Dome"),
+    CYBER_NINJA("Cyber Hood"),
+    TV_RETRO("Retro CRT"),
+    CROWN_TITAN("Titan Crown")
+}
+
+enum class RobotBodyStyle(val label: String) {
+    ARC_REACTOR("Arc Reactor"),
+    HEAVY_ARMOR("Heavy Mech"),
+    RETRO_CONSOLE("Retro Panel"),
+    STEALTH_CARBON("Stealth Core"),
+    JETPACK_AERO("Aero Jetpack"),
+    BATTERY_TANK("Power Cell")
+}
+
+enum class RobotArmStyle(val label: String) {
+    CLASSIC_CLAW("Classic Claws"),
+    MECH_BLASTER("Plasma Cannon"),
+    HYDRAULIC_FIST("Heavy Fists"),
+    LASER_BLADE("Energy Blades"),
+    TENTACLE_FLEX("Flex Coils"),
+    SHIELD_KNIGHT("Aegis Shields")
+}
+
+enum class RobotLegStyle(val label: String) {
+    STANDARD_MECH("Mech Bipedal"),
+    JET_THRUSTERS("Hover Jets"),
+    TANK_TREADS("Tank Treads"),
+    SPRING_BOUNCE("Coil Springs"),
+    SPIDER_WALKER("Quad Walker"),
+    MONOWHEEL("Gyro Wheel")
+}
+
+enum class RobotArmorFinish(
+    val label: String,
+    val highlightHex: String,
+    val primaryHex: String,
+    val shadowHex: String,
+    val jointHex: String
+) {
+    TITANIUM_SILVER("Titanium", "#F1F5F9", "#94A3B8", "#334155", "#1E293B"),
+    OBSIDIAN_STEALTH("Obsidian", "#64748B", "#273042", "#0F172A", "#090D16"),
+    SOLAR_GOLD("Gold Alloy", "#FEF08A", "#D97706", "#78350F", "#292524"),
+    COBALT_MECH("Cobalt Blue", "#93C5FD", "#2563EB", "#1E3A8A", "#1E293B"),
+    CRIMSON_PRIME("Crimson", "#FCA5A5", "#DC2626", "#7F1D1D", "#1F2937"),
+    EMERALD_CYBER("Emerald", "#6EE7B7", "#059669", "#064E3B", "#1E293B")
+}
+
+enum class RobotAnimMode(val label: String) {
+    IDLE_BREATHE("Live Idle"),
+    HAPPY_WAVE("Wave Hello"),
+    GYRO_TILT("Wrist Gyro"),
+    POWER_HOVER("Thruster Hover")
+}
+
 data class WatchFaceSpec(
     val id: String = "custom0001",
     val name: String = "My Watch8 Face",
@@ -121,7 +179,15 @@ data class WatchFaceSpec(
     val showBatteryText: Boolean = false,
     val customSignature: String = "",
     val leftComplication: ComplicationPreset = ComplicationPreset.STEPS,
-    val rightComplication: ComplicationPreset = ComplicationPreset.BATTERY
+    val rightComplication: ComplicationPreset = ComplicationPreset.BATTERY,
+    // v2.4.0 Modular Robot Builder fields
+    val robotEnabled: Boolean = false,
+    val robotHead: RobotHeadStyle = RobotHeadStyle.CLASSIC_VISOR,
+    val robotBody: RobotBodyStyle = RobotBodyStyle.ARC_REACTOR,
+    val robotArms: RobotArmStyle = RobotArmStyle.CLASSIC_CLAW,
+    val robotLegs: RobotLegStyle = RobotLegStyle.STANDARD_MECH,
+    val robotArmor: RobotArmorFinish = RobotArmorFinish.TITANIUM_SILVER,
+    val robotAnim: RobotAnimMode = RobotAnimMode.IDLE_BREATHE
 ) {
     /**
      * Effective outer ring mode (keeps legacy `showBatteryArc = false` callers working seamlessly).
@@ -293,6 +359,109 @@ data class WatchFaceSpec(
             )
         )
 
+        val ROBOT_PRESETS: List<Pair<String, WatchFaceSpec>> = listOf(
+            "Cyber Mech" to WatchFaceSpec(
+                id = idFromName("Cyber Mech Bot"),
+                name = "Cyber Mech Bot",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.TACTICAL_MONO,
+                use24Hour = true,
+                showSeconds = true,
+                backdropStyle = BackdropStyle.CYBER_GRID,
+                bgDimPercent = 25,
+                dialStyle = DialStyle.MINIMAL_DOTS,
+                outerRingMode = OuterRingMode.DUAL_SPLIT,
+                accentColorHex = "#38BDF8",
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                showSteps = true,
+                showBatteryText = true,
+                showComplications = true,
+                robotEnabled = true,
+                robotHead = RobotHeadStyle.MECH_COMMANDER,
+                robotBody = RobotBodyStyle.HEAVY_ARMOR,
+                robotArms = RobotArmStyle.MECH_BLASTER,
+                robotLegs = RobotLegStyle.JET_THRUSTERS,
+                robotArmor = RobotArmorFinish.COBALT_MECH,
+                robotAnim = RobotAnimMode.POWER_HOVER
+            ),
+            "Retro Bot" to WatchFaceSpec(
+                id = idFromName("Retro Buddy Bot"),
+                name = "Retro Buddy Bot",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.BOLD_MODERN,
+                use24Hour = false,
+                showSeconds = true,
+                backdropStyle = BackdropStyle.DEEP_SPACE,
+                bgDimPercent = 20,
+                dialStyle = DialStyle.CLASSIC_TICKS,
+                outerRingMode = OuterRingMode.BATTERY_ARC,
+                accentColorHex = "#22C55E",
+                timeColorHex = "#D9F99D",
+                showDate = true,
+                showSteps = true,
+                showHeartRate = true,
+                showComplications = false,
+                robotEnabled = true,
+                robotHead = RobotHeadStyle.TV_RETRO,
+                robotBody = RobotBodyStyle.RETRO_CONSOLE,
+                robotArms = RobotArmStyle.CLASSIC_CLAW,
+                robotLegs = RobotLegStyle.SPRING_BOUNCE,
+                robotArmor = RobotArmorFinish.TITANIUM_SILVER,
+                robotAnim = RobotAnimMode.HAPPY_WAVE
+            ),
+            "Stealth Ninja" to WatchFaceSpec(
+                id = idFromName("Stealth Cyber Bot"),
+                name = "Stealth Cyber Bot",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.TACTICAL_MONO,
+                use24Hour = true,
+                showSeconds = true,
+                backdropStyle = BackdropStyle.CARBON_FIBER,
+                bgDimPercent = 20,
+                dialStyle = DialStyle.SPORT_CHRONO,
+                outerRingMode = OuterRingMode.ACCENT_RIM,
+                accentColorHex = "#EF4444",
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                showSteps = true,
+                showHeartRate = true,
+                showComplications = true,
+                robotEnabled = true,
+                robotHead = RobotHeadStyle.CYBER_NINJA,
+                robotBody = RobotBodyStyle.STEALTH_CARBON,
+                robotArms = RobotArmStyle.LASER_BLADE,
+                robotLegs = RobotLegStyle.STANDARD_MECH,
+                robotArmor = RobotArmorFinish.OBSIDIAN_STEALTH,
+                robotAnim = RobotAnimMode.GYRO_TILT
+            ),
+            "Astro Droid" to WatchFaceSpec(
+                id = idFromName("Astro Gold Droid"),
+                name = "Astro Gold Droid",
+                clockStyle = ClockStyle.DIGITAL,
+                clockFontStyle = ClockFontStyle.BOLD_MODERN,
+                use24Hour = false,
+                showSeconds = true,
+                backdropStyle = BackdropStyle.SOLAR_EMBER,
+                bgDimPercent = 25,
+                dialStyle = DialStyle.COMPASS_BEZEL,
+                outerRingMode = OuterRingMode.STEPS_ARC,
+                accentColorHex = "#F59E0B",
+                timeColorHex = "#FDE68A",
+                showDate = true,
+                showSteps = true,
+                showDistanceKm = true,
+                showComplications = false,
+                robotEnabled = true,
+                robotHead = RobotHeadStyle.CYCLOPS_DOME,
+                robotBody = RobotBodyStyle.JETPACK_AERO,
+                robotArms = RobotArmStyle.TENTACLE_FLEX,
+                robotLegs = RobotLegStyle.MONOWHEEL,
+                robotArmor = RobotArmorFinish.SOLAR_GOLD,
+                robotAnim = RobotAnimMode.IDLE_BREATHE
+            )
+        )
+
         fun sanitizeId(raw: String): String {
             val cleaned = raw.lowercase(Locale.US).filter { it in 'a'..'z' || it in '0'..'9' }
             val prefix = if (cleaned.isEmpty() || cleaned[0].isDigit()) "f$cleaned" else cleaned
@@ -314,7 +483,7 @@ data class WatchFaceSpec(
 
 /**
  * Persists custom watch face drafts in SharedPreferences using a pure-Kotlin format
- * (100% backward-compatible with v1 18-column drafts and v2.3.0 28-column component drafts).
+ * (100% backward-compatible with v1 18-col, v2.3 28-col, and v2.4 35-col Robot Builder drafts).
  */
 class WatchFaceDraftStore(context: Context) {
 
@@ -378,7 +547,15 @@ class WatchFaceDraftStore(context: Context) {
                     if (s.showBatteryText) "1" else "0",
                     esc(s.customSignature),
                     s.leftComplication.name,
-                    s.rightComplication.name
+                    s.rightComplication.name,
+                    // v2.4.0 Robot Builder columns (28..34)
+                    if (s.robotEnabled) "1" else "0",
+                    s.robotHead.name,
+                    s.robotBody.name,
+                    s.robotArms.name,
+                    s.robotLegs.name,
+                    s.robotArmor.name,
+                    s.robotAnim.name
                 ).joinToString("|")
             }
         }
@@ -423,7 +600,14 @@ class WatchFaceDraftStore(context: Context) {
                             showBatteryText = c.getOrNull(24) == "1",
                             customSignature = c.getOrNull(25)?.let { unesc(it) }.orEmpty(),
                             leftComplication = c.getOrNull(26)?.let { runCatching { ComplicationPreset.valueOf(it) }.getOrNull() } ?: ComplicationPreset.STEPS,
-                            rightComplication = c.getOrNull(27)?.let { runCatching { ComplicationPreset.valueOf(it) }.getOrNull() } ?: ComplicationPreset.BATTERY
+                            rightComplication = c.getOrNull(27)?.let { runCatching { ComplicationPreset.valueOf(it) }.getOrNull() } ?: ComplicationPreset.BATTERY,
+                            robotEnabled = c.getOrNull(28) == "1",
+                            robotHead = c.getOrNull(29)?.let { runCatching { RobotHeadStyle.valueOf(it) }.getOrNull() } ?: RobotHeadStyle.CLASSIC_VISOR,
+                            robotBody = c.getOrNull(30)?.let { runCatching { RobotBodyStyle.valueOf(it) }.getOrNull() } ?: RobotBodyStyle.ARC_REACTOR,
+                            robotArms = c.getOrNull(31)?.let { runCatching { RobotArmStyle.valueOf(it) }.getOrNull() } ?: RobotArmStyle.CLASSIC_CLAW,
+                            robotLegs = c.getOrNull(32)?.let { runCatching { RobotLegStyle.valueOf(it) }.getOrNull() } ?: RobotLegStyle.STANDARD_MECH,
+                            robotArmor = c.getOrNull(33)?.let { runCatching { RobotArmorFinish.valueOf(it) }.getOrNull() } ?: RobotArmorFinish.TITANIUM_SILVER,
+                            robotAnim = c.getOrNull(34)?.let { runCatching { RobotAnimMode.valueOf(it) }.getOrNull() } ?: RobotAnimMode.IDLE_BREATHE
                         )
                     }.getOrNull()
                 }

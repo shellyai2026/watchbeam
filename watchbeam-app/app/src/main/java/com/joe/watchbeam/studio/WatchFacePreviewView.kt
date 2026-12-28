@@ -25,6 +25,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
     private var cachedPhoto: Bitmap? = null
     private var cachedBg: Bitmap? = null
     private var cachedDial: Bitmap? = null
+    private var cachedRobot: RobotArtworkRenderer.RobotBitmaps? = null
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -41,10 +42,10 @@ class WatchFacePreviewView @JvmOverloads constructor(
         override fun run() {
             if (isAttachedToWindow && visibility == VISIBLE) {
                 invalidate()
-                val delayMs = if (spec.clockStyle != ClockStyle.DIGITAL && spec.sweepSeconds && !ambientPreview) {
-                    66L // smooth 15fps sweep
-                } else {
-                    1000L
+                val delayMs = when {
+                    spec.robotEnabled && !ambientPreview -> 33L // smooth 30fps animated robot!
+                    spec.clockStyle != ClockStyle.DIGITAL && spec.sweepSeconds && !ambientPreview -> 66L
+                    else -> 1000L
                 }
                 postDelayed(this, delayMs)
             }
@@ -61,7 +62,16 @@ class WatchFacePreviewView @JvmOverloads constructor(
             newSpec.accentColorHex != spec.accentColorHex ||
             newSpec.effectiveOuterRing != spec.effectiveOuterRing ||
             cachedDial == null
+        val robotChanged = newSpec.robotEnabled != spec.robotEnabled ||
+            newSpec.robotHead != spec.robotHead ||
+            newSpec.robotBody != spec.robotBody ||
+            newSpec.robotArms != spec.robotArms ||
+            newSpec.robotLegs != spec.robotLegs ||
+            newSpec.robotArmor != spec.robotArmor ||
+            newSpec.accentColorHex != spec.accentColorHex ||
+            (newSpec.robotEnabled && cachedRobot == null)
 
+        val animRateChanged = newSpec.robotEnabled != spec.robotEnabled
         spec = newSpec
 
         if (bgChanged) {
@@ -83,6 +93,20 @@ class WatchFacePreviewView @JvmOverloads constructor(
         if (dialChanged) {
             cachedDial?.recycle()
             cachedDial = WatchFaceArtworkRenderer.renderDialOverlayBitmap(newSpec)
+        }
+
+        if (robotChanged) {
+            cachedRobot?.recycleAll()
+            cachedRobot = if (newSpec.robotEnabled) {
+                RobotArtworkRenderer.renderBitmaps(newSpec)
+            } else {
+                null
+            }
+        }
+
+        if (animRateChanged && isAttachedToWindow) {
+            removeCallbacks(tickRunnable)
+            post(tickRunnable)
         }
 
         invalidate()
@@ -130,7 +154,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val minute = cal.get(Calendar.MINUTE)
         val sec = cal.get(Calendar.SECOND) +
-            if (spec.sweepSeconds) cal.get(Calendar.MILLISECOND) / 1000f else 0f
+            if (spec.sweepSeconds || spec.robotEnabled) cal.get(Calendar.MILLISECOND) / 1000f else 0f
 
         canvas.save()
         canvas.translate(cx - drawDiameter / 2f, cy - drawDiameter / 2f)
@@ -143,7 +167,8 @@ class WatchFacePreviewView @JvmOverloads constructor(
             ambientMode = ambientPreview,
             hour = hour,
             minute = minute,
-            second = sec
+            second = sec,
+            robotBitmaps = cachedRobot
         )
         canvas.restore()
 

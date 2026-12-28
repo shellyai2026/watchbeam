@@ -26,7 +26,13 @@ object WatchFaceApkBuilder {
         val dialOverlayPng: ByteArray,
         val handHourPng: ByteArray,
         val handMinutePng: ByteArray,
-        val handSecondPng: ByteArray
+        val handSecondPng: ByteArray,
+        val partHeadPng: ByteArray = previewPng,
+        val partBodyPng: ByteArray = previewPng,
+        val partArmLeftPng: ByteArray = previewPng,
+        val partArmRightPng: ByteArray = previewPng,
+        val partLegsPng: ByteArray = previewPng,
+        val partFxPng: ByteArray = previewPng
     )
 
     /**
@@ -95,6 +101,12 @@ object WatchFaceApkBuilder {
                 "res/drawable-nodpi-v4/hand_hour.png" to assets.handHourPng,
                 "res/drawable-nodpi-v4/hand_minute.png" to assets.handMinutePng,
                 "res/drawable-nodpi-v4/hand_second.png" to assets.handSecondPng,
+                "res/drawable-nodpi-v4/part_head.png" to assets.partHeadPng,
+                "res/drawable-nodpi-v4/part_body.png" to assets.partBodyPng,
+                "res/drawable-nodpi-v4/part_arm_left.png" to assets.partArmLeftPng,
+                "res/drawable-nodpi-v4/part_arm_right.png" to assets.partArmRightPng,
+                "res/drawable-nodpi-v4/part_legs.png" to assets.partLegsPng,
+                "res/drawable-nodpi-v4/part_fx.png" to assets.partFxPng,
                 "assets/watchbeam_spec.txt" to embeddedSpecBytes
             )
         )

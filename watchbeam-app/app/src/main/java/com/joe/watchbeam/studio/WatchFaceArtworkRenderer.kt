@@ -33,6 +33,7 @@ object WatchFaceArtworkRenderer {
         val hourBmp = renderHourHandBitmap(spec)
         val minBmp = renderMinuteHandBitmap(spec)
         val secBmp = renderSecondHandBitmap(spec)
+        val robotPngs = RobotArtworkRenderer.renderPngAssets(spec)
         val previewBmp = renderCompositePreviewBitmap(
             spec = spec,
             bgBitmap = bgBmp,
@@ -50,7 +51,13 @@ object WatchFaceArtworkRenderer {
                 dialOverlayPng = toPngBytes(dialBmp),
                 handHourPng = toPngBytes(hourBmp),
                 handMinutePng = toPngBytes(minBmp),
-                handSecondPng = toPngBytes(secBmp)
+                handSecondPng = toPngBytes(secBmp),
+                partHeadPng = robotPngs.headPng,
+                partBodyPng = robotPngs.bodyPng,
+                partArmLeftPng = robotPngs.armLeftPng,
+                partArmRightPng = robotPngs.armRightPng,
+                partLegsPng = robotPngs.legsPng,
+                partFxPng = robotPngs.fxPng
             )
         } finally {
             bgBmp.recycle()
@@ -649,7 +656,8 @@ object WatchFaceArtworkRenderer {
         ambientMode: Boolean,
         hour: Int,
         minute: Int,
-        second: Float
+        second: Float,
+        robotBitmaps: RobotArtworkRenderer.RobotBitmaps? = null
     ) {
         val cx = SIZE / 2f
         val cy = SIZE / 2f
@@ -683,9 +691,20 @@ object WatchFaceArtworkRenderer {
         // 3. Outer Ring Gauge
         drawPreviewOuterRing(canvas, spec.effectiveOuterRing, accent, ambientMode)
 
-        // 4. Custom Text Signature
+        // 4. Modular Animated Robot Assembly
+        if (spec.robotEnabled) {
+            RobotArtworkRenderer.drawRobotLive(
+                canvas = canvas,
+                spec = spec,
+                bitmaps = robotBitmaps,
+                ambientMode = ambientMode,
+                second = second
+            )
+        }
+
+        // 5. Custom Text Signature
         val cleanSig = spec.customSignature.trim().take(18)
-        if (cleanSig.isNotEmpty()) {
+        if (cleanSig.isNotEmpty() && !spec.robotEnabled) {
             val sigY = if (spec.showDate) 78f else 98f
             val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFFE2E8F0.toInt()
@@ -697,13 +716,17 @@ object WatchFaceArtworkRenderer {
             canvas.drawText(cleanSig, cx, sigY, sigPaint)
         }
 
-        // 5. Date line
+        // 6. Date line
         if (spec.showDate) {
-            val dateY = if (spec.clockStyle == ClockStyle.DIGITAL) 108f else 130f
+            val dateY = when {
+                spec.robotEnabled -> 44f
+                spec.clockStyle == ClockStyle.DIGITAL -> 108f
+                else -> 130f
+            }
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accent
                 alpha = if (ambientMode) 150 else 255
-                textSize = 20f
+                textSize = if (spec.robotEnabled) 15f else 20f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
@@ -715,8 +738,8 @@ object WatchFaceArtworkRenderer {
             canvas.drawText(dateLabel, cx, dateY, datePaint)
         }
 
-        // 6. Weather strip
-        if (spec.showWeather && !ambientMode) {
+        // 7. Weather strip
+        if (spec.showWeather && !spec.robotEnabled && !ambientMode) {
             val wxY = if (spec.clockStyle == ClockStyle.DIGITAL) 134f else 154f
             val wxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFFBAE6FD.toInt()
@@ -727,14 +750,34 @@ object WatchFaceArtworkRenderer {
             canvas.drawText("26°C · Partly Cloudy", cx, wxY, wxPaint)
         }
 
-        // 7. Clock
+        // 8. Clock
         val displayHour = if (spec.use24Hour) hour else {
             val h12 = hour % 12
             if (h12 == 0) 12 else h12
         }
         val timeText = "${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 
-        if (spec.clockStyle == ClockStyle.DIGITAL) {
+        if (spec.robotEnabled && spec.clockStyle == ClockStyle.DIGITAL) {
+            val headerText = if (spec.showSeconds && !ambientMode) {
+                "$timeText:${second.toInt().toString().padStart(2, '0')}"
+            } else {
+                timeText
+            }
+            val headerSize = if (spec.showSeconds) 36f else 46f
+            val headerTf = when (spec.clockFontStyle) {
+                ClockFontStyle.TACTICAL_MONO -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                ClockFontStyle.THIN_ELEGANT -> Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                else -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = timeColor
+                alpha = if (ambientMode) 195 else 255
+                textSize = headerSize
+                typeface = headerTf
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(headerText, cx, 84f, headerPaint)
+        } else if (spec.clockStyle == ClockStyle.DIGITAL) {
             val (fontSize, tf) = when (spec.clockFontStyle) {
                 ClockFontStyle.BOLD_MODERN -> 90f to Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 ClockFontStyle.TACTICAL_MONO -> 82f to Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
@@ -826,7 +869,7 @@ object WatchFaceArtworkRenderer {
             }
         }
 
-        // 8. Telemetry row (Steps / Distance km / Heart Rate / Battery %)
+        // 9. Telemetry row (Steps / Distance km / Heart Rate / Battery %)
         if (!ambientMode) {
             val items = mutableListOf<Pair<Int, String>>()
             if (spec.showSteps) items.add(0xFFE2E8F0.toInt() to "6420 STP")
@@ -835,6 +878,8 @@ object WatchFaceArtworkRenderer {
             if (spec.showBatteryText) items.add(0xFFFDE68A.toInt() to "BAT 84%")
             if (items.isNotEmpty()) {
                 val statsY = when {
+                    spec.robotEnabled && spec.showComplications -> 358f
+                    spec.robotEnabled -> 372f
                     spec.showComplications -> 316f
                     spec.clockStyle == ClockStyle.DIGITAL -> 334f
                     else -> 344f
@@ -864,10 +909,13 @@ object WatchFaceArtworkRenderer {
             }
         }
 
-        // 9. Two Complication Pills
+        // 10. Two Complication Pills
         if (!ambientMode && spec.showComplications) {
-            drawPreviewPill(canvas, 104f, 344f, spec.leftComplication.previewSample, accent)
-            drawPreviewPill(canvas, 234f, 344f, spec.rightComplication.previewSample, accent)
+            val compY = if (spec.robotEnabled) 368f else 344f
+            val leftX = if (spec.robotEnabled) 108f else 104f
+            val rightX = if (spec.robotEnabled) 230f else 234f
+            drawPreviewPill(canvas, leftX, compY, spec.leftComplication.previewSample, accent)
+            drawPreviewPill(canvas, rightX, compY, spec.rightComplication.previewSample, accent)
         }
 
         canvas.restore()

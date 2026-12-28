@@ -203,7 +203,7 @@ class WatchFaceStudioEndToEndTest {
                 showHeartRate = false,
                 showComplications = false
             )
-        ) + WatchFaceSpec.STARTER_TEMPLATES.map { it.second }
+        ) + WatchFaceSpec.STARTER_TEMPLATES.map { it.second } + WatchFaceSpec.ROBOT_PRESETS.map { it.second }
 
         for (spec in specs) {
             verifyCompiledSpecApk(templateFile, identity, assets, spec)
@@ -240,7 +240,14 @@ class WatchFaceStudioEndToEndTest {
             showBatteryText = true,
             customSignature = "JOE | PRO",
             leftComplication = ComplicationPreset.TERRANAV_COMPASS,
-            rightComplication = ComplicationPreset.TERRANAV_GPS
+            rightComplication = ComplicationPreset.TERRANAV_GPS,
+            robotEnabled = true,
+            robotHead = RobotHeadStyle.CYBER_NINJA,
+            robotBody = RobotBodyStyle.JETPACK_AERO,
+            robotArms = RobotArmStyle.LASER_BLADE,
+            robotLegs = RobotLegStyle.SPIDER_WALKER,
+            robotArmor = RobotArmorFinish.CRIMSON_PRIME,
+            robotAnim = RobotAnimMode.GYRO_TILT
         )
         val raw = WatchFaceDraftStore.serialize(listOf(spec))
         val restored = WatchFaceDraftStore.deserialize(raw)

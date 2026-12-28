@@ -59,9 +59,14 @@ object WffXmlGenerator {
             // 3. Outer Ring Gauge (Battery / Steps Goal / Dual Split / Accent Rim)
             appendOuterRing(this, ringMode)
 
-            // 4. Custom Text Signature / Monogram (if set)
+            // 4. Modular Animated Robot Assembly (Head, Body, Left/Right Arms, Legs, Pulsing Glow FX)
+            if (spec.robotEnabled) {
+                appendRobotAssembly(this, spec.robotAnim)
+            }
+
+            // 5. Custom Text Signature / Monogram (if set)
             val cleanSig = escapeXml(spec.customSignature.trim().take(18))
-            if (cleanSig.isNotEmpty()) {
+            if (cleanSig.isNotEmpty() && !spec.robotEnabled) {
                 val sigY = if (spec.showDate) 62 else 82
                 appendLine("""        <PartText x="115" y="$sigY" width="220" height="22" alpha="210">""")
                 appendLine("""            <Variant mode="AMBIENT" target="alpha" value="100" />""")
@@ -71,32 +76,43 @@ object WffXmlGenerator {
                 appendLine("""        </PartText>""")
             }
 
-            // 5. Date Line
+            // 6. Date Line
             if (spec.showDate) {
-                val dateY = if (spec.clockStyle == ClockStyle.DIGITAL) 86 else 108
-                appendDateLine(this, dateY, spec.dateFormatStyle)
+                val dateY = when {
+                    spec.robotEnabled -> 26
+                    spec.clockStyle == ClockStyle.DIGITAL -> 86
+                    else -> 108
+                }
+                val dateFontSize = if (spec.robotEnabled) 15 else 20
+                appendDateLine(this, dateY, spec.dateFormatStyle, dateFontSize)
             }
 
-            // 6. Native Wear OS Weather Strip (WFF v2 [WEATHER.*])
-            if (spec.showWeather) {
+            // 7. Native Wear OS Weather Strip (WFF v2 [WEATHER.*])
+            if (spec.showWeather && !spec.robotEnabled) {
                 val wxY = if (spec.clockStyle == ClockStyle.DIGITAL) 116 else 136
                 appendWeatherStrip(this, wxY)
             }
 
-            // 7. Clock Layer (Digital / Analog / Hybrid)
-            when (spec.clockStyle) {
-                ClockStyle.DIGITAL -> appendDigitalClock(this, timeFormat, hourFormat, spec.showSeconds, spec.clockFontStyle, spec.showWeather)
-                ClockStyle.ANALOG -> appendAnalogClock(this, spec.showSeconds, spec.sweepSeconds)
-                ClockStyle.HYBRID -> {
-                    appendHybridDigitalPill(this, timeFormat, hourFormat, spec.clockFontStyle)
-                    appendAnalogClock(this, spec.showSeconds, spec.sweepSeconds)
+            // 8. Clock Layer (Digital / Analog / Hybrid — automatically positioned above Robot when Robot is enabled!)
+            if (spec.robotEnabled && spec.clockStyle == ClockStyle.DIGITAL) {
+                appendRobotHeaderDigitalClock(this, hourFormat, spec.showSeconds, spec.clockFontStyle)
+            } else {
+                when (spec.clockStyle) {
+                    ClockStyle.DIGITAL -> appendDigitalClock(this, timeFormat, hourFormat, spec.showSeconds, spec.clockFontStyle, spec.showWeather)
+                    ClockStyle.ANALOG -> appendAnalogClock(this, spec.showSeconds, spec.sweepSeconds)
+                    ClockStyle.HYBRID -> {
+                        appendHybridDigitalPill(this, timeFormat, hourFormat, spec.clockFontStyle)
+                        appendAnalogClock(this, spec.showSeconds, spec.sweepSeconds)
+                    }
                 }
             }
 
-            // 8. Live Telemetry Row (Steps, Distance km, Heart Rate BPM, Battery %)
+            // 9. Live Telemetry Row (Steps, Distance km, Heart Rate BPM, Battery %)
             val hasPrimaryStats = spec.showSteps || spec.showDistanceKm || spec.showHeartRate || spec.showBatteryText
             if (hasPrimaryStats) {
                 val statsY = when {
+                    spec.robotEnabled && spec.showComplications -> 340
+                    spec.robotEnabled -> 352
                     spec.showComplications -> 294
                     spec.clockStyle == ClockStyle.DIGITAL -> 312
                     else -> 322
@@ -111,13 +127,16 @@ object WffXmlGenerator {
                 )
             }
 
-            // 9. Two Interactive Wear OS Complication Slots (Customizable on Watch8)
+            // 10. Two Interactive Wear OS Complication Slots (Customizable on Watch8)
             if (spec.showComplications) {
+                val compY = if (spec.robotEnabled) 368 else 344
+                val leftX = if (spec.robotEnabled) 108 else 104
+                val rightX = if (spec.robotEnabled) 230 else 234
                 appendComplicationSlot(
                     sb = this,
                     slotId = 1,
-                    x = 104,
-                    y = 344,
+                    x = leftX,
+                    y = compY,
                     displayName = "slot_left_label",
                     preset = spec.leftComplication,
                     exprName = "hasIconLeft"
@@ -125,8 +144,8 @@ object WffXmlGenerator {
                 appendComplicationSlot(
                     sb = this,
                     slotId = 2,
-                    x = 234,
-                    y = 344,
+                    x = rightX,
+                    y = compY,
                     displayName = "slot_right_label",
                     preset = spec.rightComplication,
                     exprName = "hasIconRight"
@@ -136,6 +155,121 @@ object WffXmlGenerator {
             appendLine("""    </Scene>""")
             appendLine("""</WatchFace>""")
         }
+    }
+
+    private fun appendRobotAssembly(sb: StringBuilder, anim: RobotAnimMode) {
+        val bobExpr = when (anim) {
+            RobotAnimMode.IDLE_BREATHE -> "sin([SECOND_MILLISECOND] * 2.094) * 3.0"
+            RobotAnimMode.HAPPY_WAVE -> "sin([SECOND_MILLISECOND] * 3.1416) * 4.0"
+            RobotAnimMode.GYRO_TILT -> "sin([SECOND_MILLISECOND] * 1.8) * 2.5"
+            RobotAnimMode.POWER_HOVER -> "sin([SECOND_MILLISECOND] * 2.618) * 7.5"
+        }
+        val legsYExpr = when (anim) {
+            RobotAnimMode.IDLE_BREATHE -> "${RobotArtworkRenderer.LEGS_Y} + sin([SECOND_MILLISECOND] * 2.094) * 1.2"
+            RobotAnimMode.HAPPY_WAVE -> "${RobotArtworkRenderer.LEGS_Y} + sin([SECOND_MILLISECOND] * 3.1416) * 1.8"
+            RobotAnimMode.GYRO_TILT -> "${RobotArtworkRenderer.LEGS_Y}"
+            RobotAnimMode.POWER_HOVER -> "${RobotArtworkRenderer.LEGS_Y} + sin([SECOND_MILLISECOND] * 2.618) * 7.5"
+        }
+        val headAngleExpr = when (anim) {
+            RobotAnimMode.IDLE_BREATHE -> "sin([SECOND_MILLISECOND] * 1.571) * 5.0"
+            RobotAnimMode.HAPPY_WAVE -> "sin([SECOND_MILLISECOND] * 3.1416) * 8.0"
+            RobotAnimMode.GYRO_TILT -> "sin([SECOND_MILLISECOND] * 1.2) * 3.0"
+            RobotAnimMode.POWER_HOVER -> "sin([SECOND_MILLISECOND] * 1.309) * 4.0"
+        }
+        val leftArmAngleExpr = when (anim) {
+            RobotAnimMode.IDLE_BREATHE -> "sin([SECOND_MILLISECOND] * 2.094) * 9.0"
+            RobotAnimMode.HAPPY_WAVE -> "8.0 + sin([SECOND_MILLISECOND] * 3.1416) * 6.0"
+            RobotAnimMode.GYRO_TILT -> "sin([SECOND_MILLISECOND] * 1.5) * 4.0"
+            RobotAnimMode.POWER_HOVER -> "16.0 + sin([SECOND_MILLISECOND] * 2.618) * 10.0"
+        }
+        val rightArmAngleExpr = when (anim) {
+            RobotAnimMode.IDLE_BREATHE -> "-sin([SECOND_MILLISECOND] * 2.094) * 9.0"
+            RobotAnimMode.HAPPY_WAVE -> "-125.0 + sin([SECOND_MILLISECOND] * 6.2832) * 22.0"
+            RobotAnimMode.GYRO_TILT -> "-sin([SECOND_MILLISECOND] * 1.5) * 4.0"
+            RobotAnimMode.POWER_HOVER -> "-16.0 - sin([SECOND_MILLISECOND] * 2.618) * 10.0"
+        }
+        val fxAlphaExpr = when (anim) {
+            RobotAnimMode.POWER_HOVER -> "195 + sin([SECOND_MILLISECOND] * 6.2832) * 60"
+            RobotAnimMode.HAPPY_WAVE -> "210 + sin([SECOND_MILLISECOND] * 4.188) * 45"
+            else -> "205 + sin([SECOND_MILLISECOND] * 3.1416) * 50"
+        }
+        val isGyro = anim == RobotAnimMode.GYRO_TILT
+
+        sb.appendLine("""        <Group name="robot_assembly" x="0" y="0" width="450" height="450" alpha="255">""")
+        if (isGyro) {
+            sb.appendLine("""            <Gyro x="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.25" y="clamp([ACCELEROMETER_ANGLE_Y], -45, 45) * 0.18" />""")
+        }
+        sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="115" />""")
+
+        // 1. Legs
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.LEGS_X}" y="${RobotArtworkRenderer.LEGS_Y}" width="${RobotArtworkRenderer.LEGS_W}" height="${RobotArtworkRenderer.LEGS_H}" alpha="255">""")
+        if (anim != RobotAnimMode.GYRO_TILT) {
+            sb.appendLine("""                <Transform target="y" value="$legsYExpr" />""")
+        }
+        sb.appendLine("""                <Image resource="part_legs" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 2. Left Arm (pivoted at shoulder)
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.ARM_LEFT_X}" y="${RobotArtworkRenderer.ARM_LEFT_Y}" width="${RobotArtworkRenderer.ARM_W}" height="${RobotArtworkRenderer.ARM_H}" pivotX="${RobotArtworkRenderer.ARM_LEFT_PIVOT_X}" pivotY="${RobotArtworkRenderer.ARM_PIVOT_Y}" alpha="255">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.ARM_LEFT_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Transform target="angle" value="$leftArmAngleExpr" />""")
+        if (isGyro) {
+            sb.appendLine("""                <Gyro angle="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.55" />""")
+        }
+        sb.appendLine("""                <Image resource="part_arm_left" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 3. Right Arm (pivoted at shoulder)
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.ARM_RIGHT_X}" y="${RobotArtworkRenderer.ARM_RIGHT_Y}" width="${RobotArtworkRenderer.ARM_W}" height="${RobotArtworkRenderer.ARM_H}" pivotX="${RobotArtworkRenderer.ARM_RIGHT_PIVOT_X}" pivotY="${RobotArtworkRenderer.ARM_PIVOT_Y}" alpha="255">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.ARM_RIGHT_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Transform target="angle" value="$rightArmAngleExpr" />""")
+        if (isGyro) {
+            sb.appendLine("""                <Gyro angle="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.55" />""")
+        }
+        sb.appendLine("""                <Image resource="part_arm_right" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 4. Body / Torso
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.BODY_X}" y="${RobotArtworkRenderer.BODY_Y}" width="${RobotArtworkRenderer.BODY_W}" height="${RobotArtworkRenderer.BODY_H}" alpha="255">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.BODY_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Image resource="part_body" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 5. Head (pivoted at neck)
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.HEAD_X}" y="${RobotArtworkRenderer.HEAD_Y}" width="${RobotArtworkRenderer.HEAD_W}" height="${RobotArtworkRenderer.HEAD_H}" pivotX="${RobotArtworkRenderer.HEAD_PIVOT_X}" pivotY="${RobotArtworkRenderer.HEAD_PIVOT_Y}" alpha="255">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.HEAD_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Transform target="angle" value="$headAngleExpr" />""")
+        if (isGyro) {
+            sb.appendLine("""                <Gyro angle="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.40" />""")
+        }
+        sb.appendLine("""                <Image resource="part_head" />""")
+        sb.appendLine("""            </PartImage>""")
+
+        // 6. Pulsing Visor / Reactor / Thruster Glow FX
+        sb.appendLine("""            <PartImage x="${RobotArtworkRenderer.FX_X}" y="${RobotArtworkRenderer.FX_Y}" width="${RobotArtworkRenderer.FX_W}" height="${RobotArtworkRenderer.FX_H}" alpha="220">""")
+        sb.appendLine("""                <Transform target="y" value="${RobotArtworkRenderer.FX_Y} + $bobExpr" />""")
+        sb.appendLine("""                <Transform target="alpha" value="$fxAlphaExpr" />""")
+        sb.appendLine("""                <Variant mode="AMBIENT" target="alpha" value="0" />""")
+        sb.appendLine("""                <Image resource="part_fx" />""")
+        sb.appendLine("""            </PartImage>""")
+        sb.appendLine("""        </Group>""")
+    }
+
+    private fun appendRobotHeaderDigitalClock(
+        sb: StringBuilder,
+        hourFormat: String,
+        showSeconds: Boolean,
+        fontStyle: ClockFontStyle
+    ) {
+        val fmt = if (showSeconds) "hh:mm:ss" else "hh:mm"
+        val size = if (showSeconds) 36 else 46
+        val weight = if (fontStyle == ClockFontStyle.THIN_ELEGANT) "NORMAL" else "BOLD"
+        sb.appendLine("""        <DigitalClock x="95" y="46" width="260" height="52" alpha="255">""")
+        sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="200" />""")
+        sb.appendLine("""            <TimeText x="0" y="0" width="260" height="52" format="$fmt" hourFormat="$hourFormat" align="CENTER">""")
+        sb.appendLine("""                <Font family="SYNC_TO_DEVICE" size="$size" weight="$weight" color="[CONFIGURATION.themeColor.1]" />""")
+        sb.appendLine("""            </TimeText>""")
+        sb.appendLine("""        </DigitalClock>""")
     }
 
     private fun appendOuterRing(sb: StringBuilder, mode: OuterRingMode) {
@@ -197,7 +331,7 @@ object WffXmlGenerator {
         }
     }
 
-    private fun appendDateLine(sb: StringBuilder, dateY: Int, style: DateFormatStyle) {
+    private fun appendDateLine(sb: StringBuilder, dateY: Int, style: DateFormatStyle, fontSize: Int = 20) {
         val template = when (style) {
             DateFormatStyle.DAY_DATE_MONTH ->
                 """<Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>"""
@@ -210,7 +344,7 @@ object WffXmlGenerator {
         sb.appendLine("""            <Launch target="CALENDAR" />""")
         sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
         sb.appendLine("""            <Text align="CENTER">""")
-        sb.appendLine("""                <Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="[CONFIGURATION.themeColor.0]">""")
+        sb.appendLine("""                <Font family="SYNC_TO_DEVICE" size="$fontSize" weight="BOLD" color="[CONFIGURATION.themeColor.0]">""")
         sb.appendLine("""                    $template""")
         sb.appendLine("""                </Font>""")
         sb.appendLine("""            </Text>""")
