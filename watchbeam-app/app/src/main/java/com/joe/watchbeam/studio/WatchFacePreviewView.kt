@@ -26,6 +26,8 @@ class WatchFacePreviewView @JvmOverloads constructor(
     private var cachedBg: Bitmap? = null
     private var cachedDial: Bitmap? = null
     private var cachedRobot: RobotArtworkRenderer.RobotBitmaps? = null
+    private var loadedApkBitmap: Bitmap? = null
+    private var loadedApkTextStamp: WffApkEditor.CustomTextStamp? = null
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -43,6 +45,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
             if (isAttachedToWindow && visibility == VISIBLE) {
                 invalidate()
                 val delayMs = when {
+                    loadedApkBitmap != null -> 1000L
                     spec.robotEnabled && !ambientPreview -> 33L // smooth 30fps animated robot!
                     spec.clockStyle != ClockStyle.DIGITAL && spec.sweepSeconds && !ambientPreview -> 66L
                     else -> 1000L
@@ -50,6 +53,27 @@ class WatchFacePreviewView @JvmOverloads constructor(
                 postDelayed(this, delayMs)
             }
         }
+    }
+
+    fun setLoadedApkPreview(bitmap: Bitmap?, stamp: WffApkEditor.CustomTextStamp?) {
+        if (loadedApkBitmap !== bitmap) {
+            loadedApkBitmap?.recycle()
+            loadedApkBitmap = bitmap
+        }
+        loadedApkTextStamp = stamp
+        invalidate()
+    }
+
+    fun updateLoadedApkTextStamp(stamp: WffApkEditor.CustomTextStamp?) {
+        loadedApkTextStamp = stamp
+        invalidate()
+    }
+
+    fun clearLoadedApkPreview() {
+        loadedApkBitmap?.recycle()
+        loadedApkBitmap = null
+        loadedApkTextStamp = null
+        invalidate()
     }
 
     fun updateSpec(newSpec: WatchFaceSpec) {
@@ -161,31 +185,93 @@ class WatchFacePreviewView @JvmOverloads constructor(
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
         canvas.drawCircle(cx, cy, drawDiameter / 2f + 4f, bodyPaint)
 
-        // Draw 450x450 watch face scaled cleanly into center
-        val cal = Calendar.getInstance()
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val minute = cal.get(Calendar.MINUTE)
-        val sec = cal.get(Calendar.SECOND) +
-            if (spec.sweepSeconds || spec.robotEnabled) cal.get(Calendar.MILLISECOND) / 1000f else 0f
-
         canvas.save()
         canvas.translate(cx - drawDiameter / 2f, cy - drawDiameter / 2f)
         canvas.scale(scale, scale)
-        WatchFaceArtworkRenderer.drawFullWatchFace(
-            canvas = canvas,
-            spec = spec,
-            bgBitmap = cachedBg,
-            dialBitmap = cachedDial,
-            ambientMode = ambientPreview,
-            hour = hour,
-            minute = minute,
-            second = sec,
-            robotBitmaps = cachedRobot
-        )
+
+        val apkBmp = loadedApkBitmap
+        if (apkBmp != null && !apkBmp.isRecycled) {
+            drawLoadedApkPreview(canvas, apkBmp, loadedApkTextStamp)
+        } else {
+            val cal = Calendar.getInstance()
+            val hour = cal.get(Calendar.HOUR_OF_DAY)
+            val minute = cal.get(Calendar.MINUTE)
+            val sec = cal.get(Calendar.SECOND) +
+                if (spec.sweepSeconds || spec.robotEnabled) cal.get(Calendar.MILLISECOND) / 1000f else 0f
+
+            WatchFaceArtworkRenderer.drawFullWatchFace(
+                canvas = canvas,
+                spec = spec,
+                bgBitmap = cachedBg,
+                dialBitmap = cachedDial,
+                ambientMode = ambientPreview,
+                hour = hour,
+                minute = minute,
+                second = sec,
+                robotBitmaps = cachedRobot
+            )
+        }
         canvas.restore()
 
         // Galaxy Watch8 graphite metallic bezel ring
         canvas.drawCircle(cx, cy, drawDiameter / 2f + 4f, bezelPaint)
         canvas.drawCircle(cx, cy, drawDiameter / 2f + 9f, bezelHighlight)
+    }
+
+    private fun drawLoadedApkPreview(
+        canvas: Canvas,
+        apkBmp: Bitmap,
+        stamp: WffApkEditor.CustomTextStamp?
+    ) {
+        val clipPath = android.graphics.Path().apply {
+            addCircle(225f, 225f, 225f, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        canvas.drawColor(Color.BLACK)
+
+        val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = if (ambientPreview) 115 else 255
+        }
+        val dest = android.graphics.RectF(0f, 0f, 450f, 450f)
+        canvas.drawBitmap(apkBmp, null, dest, imgPaint)
+
+        // Draw live 12-character custom text stamp at exact WffApkEditor coordinates!
+        val text = stamp?.text?.trim()?.take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH).orEmpty()
+        if (text.isNotEmpty() && stamp != null) {
+            val pillW = 188f
+            val pillH = 30f
+            val pillX = (450f - pillW) / 2f
+            val pillY = ((450f * stamp.position.yRatio) - pillH / 2f).coerceIn(18f, 450f - pillH - 18f)
+            val radius = pillH / 2f
+            val accentColor = runCatching { Color.parseColor(stamp.colorHex) }.getOrDefault(0xFFF59E0B.toInt())
+
+            if (stamp.showPill && !ambientPreview) {
+                val pillRect = android.graphics.RectF(pillX + 1f, pillY + 1f, pillX + pillW - 1f, pillY + pillH - 1f)
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = 0xCC080D18.toInt()
+                }
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.6f
+                    color = accentColor
+                }
+                canvas.drawRoundRect(pillRect, radius, radius, fillPaint)
+                canvas.drawRoundRect(pillRect, radius, radius, strokePaint)
+            }
+
+            val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColor
+                alpha = if (ambientPreview) 150 else 255
+                textSize = 16f
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val fm = txtPaint.fontMetrics
+            val baseline = pillY + pillH / 2f - (fm.ascent + fm.descent) / 2f
+            canvas.drawText(text, 225f, baseline, txtPaint)
+        }
+        canvas.restore()
     }
 }

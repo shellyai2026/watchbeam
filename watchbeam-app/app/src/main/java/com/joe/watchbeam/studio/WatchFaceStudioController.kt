@@ -184,6 +184,7 @@ class WatchFaceStudioController(
                 b.ivEditDrawablePreview.setImageBitmap(previewBmp)
                 val leaf = entryPath.substringAfterLast('/')
                 b.tvEditDrawableInfo.text = "$leaf · REPLACED (${previewBmp.width}×${previewBmp.height}, ${pngBytes.size / 1024} KB)"
+                refreshLoadedApkPinnedPreview(project)
                 showStatus("Replaced $leaf — tap 'Rebuild & Beam Edited APK' to apply!", isError = false)
             }.onFailure { err ->
                 showStatus("Could not replace image: ${err.message}", isError = true)
@@ -225,8 +226,9 @@ class WatchFaceStudioController(
             b.chipGroupEditDrawables.addView(chip)
         }
 
-        // If this APK was created in WatchBeam Studio, automatically restore all visual controls too!
         if (!project.isWatchFaceFormat) {
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.tvBuilderSummary.text = currentSpec.name
             showStatus(
                 "'${project.originalDisplayName}' is a regular Wear OS app (not a Watch Face). Install it directly from the Install tab instead of remixing!",
                 isError = true
@@ -236,11 +238,48 @@ class WatchFaceStudioController(
                 "This APK is an app, not a Watch Face — install it from the Install tab.",
                 Toast.LENGTH_LONG
             ).show()
-        } else if (project.embeddedStudioSpec != null) {
-            importLoadedProjectIntoVisualStudio(project, silent = true)
-            showStatus("Restored WatchBeam Studio design '${project.originalDisplayName}' + opened Direct Editor.", isError = false)
         } else {
-            showStatus("Loaded '${project.originalDisplayName}'. Edit below or tap 'Remix in Visual Studio'.", isError = false)
+            // Immediately show the loaded watch face APK + live 12-char text in the pinned Watch8 preview!
+            b.tvBuilderSummary.text = "${project.originalDisplayName} (Loaded APK)"
+            refreshLoadedApkPinnedPreview(project)
+            if (project.embeddedStudioSpec != null) {
+                importLoadedProjectIntoVisualStudio(project, silent = true, keepLoadedPreview = true)
+                showStatus("Loaded '${project.originalDisplayName}' in preview above. Type custom text below!", isError = false)
+            } else {
+                showStatus("Loaded '${project.originalDisplayName}' in preview above. Type up to 12 chars below!", isError = false)
+            }
+            // Scroll workbench straight to the Write Text box below the pinned watch preview
+            b.scrollBuilderWorkbench.post {
+                val target = if (b.layoutEditCustomText.visibility == View.VISIBLE) b.layoutEditCustomText else b.layoutLoadedApkEditor
+                b.scrollBuilderWorkbench.smoothScrollTo(0, target.top.coerceAtLeast(0))
+            }
+        }
+    }
+
+    private fun refreshLoadedApkPinnedPreview(project: WffApkEditor.LoadedApkProject) {
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                val bestEntry = project.drawableEntries.firstOrNull {
+                    val leaf = it.substringAfterLast('/').lowercase()
+                    leaf == "preview.png" || leaf == "preview.webp" || leaf == "preview.jpg"
+                } ?: project.drawableEntries.firstOrNull {
+                    it.substringAfterLast('/').contains("preview", ignoreCase = true)
+                } ?: project.drawableEntries.firstOrNull {
+                    val leaf = it.substringAfterLast('/').lowercase()
+                    leaf.contains("bg") || leaf.contains("dial") || leaf.contains("background")
+                } ?: project.drawableEntries.maxByOrNull { entry ->
+                    replacedDrawables[entry]?.size
+                        ?: WffApkEditor.readEntryBytes(project.sourceApkFile, entry)?.size
+                        ?: 0
+                }
+                val bytes = bestEntry?.let { entry ->
+                    replacedDrawables[entry] ?: WffApkEditor.readEntryBytes(project.sourceApkFile, entry)
+                }
+                bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            }
+            if (loadedProject?.sourceApkFile == project.sourceApkFile && bmp != null) {
+                b.watchFacePreview.setLoadedApkPreview(bmp, editCustomTextStamp)
+            }
         }
     }
 
@@ -266,14 +305,24 @@ class WatchFaceStudioController(
         }
     }
 
-    private fun importLoadedProjectIntoVisualStudio(project: WffApkEditor.LoadedApkProject, silent: Boolean = false) {
+    private fun importLoadedProjectIntoVisualStudio(
+        project: WffApkEditor.LoadedApkProject,
+        silent: Boolean = false,
+        keepLoadedPreview: Boolean = false
+    ) {
         scope.launch {
             val imported = withContext(Dispatchers.IO) {
                 val photosDir = File(context.filesDir, "studio_photos")
                 WffApkEditor.inferStudioSpec(project, photosDir)
             }
+            if (!keepLoadedPreview) {
+                b.watchFacePreview.clearLoadedApkPreview()
+            }
             currentSpec = imported
             applySpecToUi(imported)
+            if (keepLoadedPreview) {
+                b.tvBuilderSummary.text = "${project.originalDisplayName} (Loaded APK)"
+            }
             if (!silent) {
                 showStatus("Imported '${project.originalDisplayName}' into Visual Studio preview above!", isError = false)
                 Toast.makeText(context, "Loaded into Visual Studio preview above!", Toast.LENGTH_SHORT).show()
@@ -417,8 +466,10 @@ class WatchFaceStudioController(
             loadedProject = null
             selectedDrawableEntry = null
             replacedDrawables.clear()
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.tvBuilderSummary.text = currentSpec.name
             b.layoutLoadedApkEditor.visibility = View.GONE
-            showStatus("Closed loaded APK editor.", isError = false)
+            showStatus("Closed loaded APK editor — back to Visual Builder.", isError = false)
         }
 
         b.switchStudioAodPreview.setOnCheckedChangeListener { _, isChecked ->
@@ -445,6 +496,9 @@ class WatchFaceStudioController(
         }
 
         b.btnStudioRandomRobot.setOnClickListener {
+            loadedProject = null
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.layoutLoadedApkEditor.visibility = View.GONE
             val rnd = java.util.Random()
             val head = RobotHeadStyle.entries[rnd.nextInt(RobotHeadStyle.entries.size)]
             val eyes = RobotEyeStyle.entries[rnd.nextInt(RobotEyeStyle.entries.size)]
@@ -490,7 +544,9 @@ class WatchFaceStudioController(
                 name = name,
                 id = WatchFaceSpec.idFromName(name)
             )
-            b.tvBuilderSummary.text = name
+            if (loadedProject == null) {
+                b.tvBuilderSummary.text = name
+            }
             b.tvStudioPackageId.text = "Package: ${currentSpec.packageName} · v1.0.${currentSpec.versionCode}"
         }
 
@@ -511,7 +567,20 @@ class WatchFaceStudioController(
             if (suppressUiSync) return@doAfterTextChanged
             val sig = text?.toString()?.trim().orEmpty().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
             currentSpec = currentSpec.copy(customSignature = sig)
-            refreshPreview()
+            if (loadedProject?.watchFaceXml != null) {
+                editCustomTextStamp = editCustomTextStamp.copy(text = sig)
+                suppressEditTextSync = true
+                try {
+                    if (b.etEditCustomText.text?.toString() != sig) {
+                        b.etEditCustomText.setText(sig)
+                    }
+                } finally {
+                    suppressEditTextSync = false
+                }
+                syncCustomTextIntoEditedXml()
+            } else {
+                refreshPreview()
+            }
         }
 
         b.chipGroupClockStyle.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -610,15 +679,27 @@ class WatchFaceStudioController(
         }
 
         b.btnStudioTestInPreview.setOnClickListener {
-            testCurrentDesignInPreview()
+            if (loadedProject?.watchFaceXml != null) {
+                launchLivePreviewForLoadedApk()
+            } else {
+                testCurrentDesignInPreview()
+            }
         }
 
         b.btnStudioBuildAndBeam.setOnClickListener {
-            compileCustomWatchFace(beamToWatch = true)
+            if (loadedProject != null) {
+                rebuildEditedApk(beamToWatch = true)
+            } else {
+                compileCustomWatchFace(beamToWatch = true)
+            }
         }
 
         b.btnStudioSaveApk.setOnClickListener {
-            compileCustomWatchFace(beamToWatch = false)
+            if (loadedProject != null) {
+                rebuildEditedApk(beamToWatch = false)
+            } else {
+                compileCustomWatchFace(beamToWatch = false)
+            }
         }
     }
 
@@ -1384,6 +1465,7 @@ class WatchFaceStudioController(
     private fun syncCustomTextIntoEditedXml() {
         val project = loadedProject ?: return
         if (project.watchFaceXml == null) return
+        b.watchFacePreview.updateLoadedApkTextStamp(editCustomTextStamp)
         val currentXml = b.etEditWatchFaceXml.text?.toString().orEmpty()
         if (currentXml.isBlank()) return
         val updated = WffApkEditor.upsertCustomTextOverlay(currentXml, editCustomTextStamp)
