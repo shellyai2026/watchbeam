@@ -1811,7 +1811,9 @@ class WatchFaceStudioController(
         if (activeBuildMode == BuildMode.ROBOTS && activeCategory != BuilderCategory.STYLE) {
             renderVisualPartGrid()
         }
-        refreshPreview()
+        if (activeBuildMode != BuildMode.LOAD_APK) {
+            refreshPreview()
+        }
     }
 
     private fun selectChipByTag(group: com.google.android.material.chip.ChipGroup, target: Any) {

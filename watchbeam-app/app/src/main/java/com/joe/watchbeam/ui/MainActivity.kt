@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
+import com.joe.watchbeam.BuildConfig
 import com.joe.watchbeam.R
 import com.joe.watchbeam.WatchBeamApp
 import com.joe.watchbeam.adb.InstallHistoryEntry
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.tvAppVersion.text = "v${BuildConfig.VERSION_NAME}"
 
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.rootContainer) { v, insets ->
             val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
