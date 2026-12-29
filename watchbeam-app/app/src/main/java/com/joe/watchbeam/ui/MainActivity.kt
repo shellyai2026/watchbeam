@@ -67,8 +67,10 @@ class MainActivity : AppCompatActivity() {
         private const val TAB_PREVIEW = 1
         private const val TAB_STUDIO = 2
         private const val TAB_INSTALL = 3
-        private const val TAB_APPS = 4
-        private const val TAB_TOOLS = 5
+        private const val TAB_TOOLS = 4
+
+        private const val TOOLS_SUB_TOOLS = 0
+        private const val TOOLS_SUB_APPS = 1
     }
 
     private lateinit var b: ActivityMainBinding
@@ -80,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var previewController: LivePreviewTabController
 
     private var activeTabIndex: Int = TAB_CONNECT
+    private var activeToolsSubTab: Int = TOOLS_SUB_TOOLS
     private var stagedQueue: List<SplitApkExtractor.StagedPackage> = emptyList()
     private var lastFailedPackage: SplitApkExtractor.StagedPackage? = null
     private var allPackages: List<WatchPackageInfo> = emptyList()
@@ -309,7 +312,6 @@ class MainActivity : AppCompatActivity() {
             R.string.tab_preview to android.R.drawable.ic_menu_view,
             R.string.tab_studio to android.R.drawable.ic_menu_edit,
             R.string.tab_install to android.R.drawable.stat_sys_upload,
-            R.string.tab_apps to android.R.drawable.ic_menu_manage,
             R.string.tab_tools to android.R.drawable.ic_menu_preferences
         )
         b.bottomTabBar.removeAllTabs()
@@ -329,7 +331,35 @@ class MainActivity : AppCompatActivity() {
                 showTabContent(tab.position)
             }
         })
+
+        // Inner 2-tab switcher inside the unified Tools tab (Watch Tools | Watch Apps)
+        b.tabToolsSubMode.removeAllTabs()
+        b.tabToolsSubMode.addTab(b.tabToolsSubMode.newTab().setText("Watch Tools"))
+        b.tabToolsSubMode.addTab(b.tabToolsSubMode.newTab().setText("Watch Apps"))
+        b.tabToolsSubMode.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                showToolsSubTab(tab.position)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) {
+                showToolsSubTab(tab.position)
+            }
+        })
+        showToolsSubTab(TOOLS_SUB_TOOLS)
         showTabContent(TAB_CONNECT)
+    }
+
+    private fun showToolsSubTab(subTab: Int) {
+        activeToolsSubTab = subTab
+        b.tabTools.visibility = if (subTab == TOOLS_SUB_TOOLS) View.VISIBLE else View.GONE
+        b.tabApps.visibility = if (subTab == TOOLS_SUB_APPS) View.VISIBLE else View.GONE
+        if (activeTabIndex == TAB_TOOLS && subTab == TOOLS_SUB_APPS && adb.isConnected() && allPackages.isEmpty()) {
+            refreshWatchPackages()
+        }
+        if (activeTabIndex == TAB_TOOLS && subTab == TOOLS_SUB_TOOLS) {
+            renderWatchHealthCard(currentDeviceInfo)
+            renderInstallHistory()
+        }
     }
 
     private fun selectTab(tabIndex: Int) {
@@ -347,18 +377,13 @@ class MainActivity : AppCompatActivity() {
         b.tabPreview.visibility = if (tabIndex == TAB_PREVIEW) View.VISIBLE else View.GONE
         b.tabStudio.visibility = if (tabIndex == TAB_STUDIO) View.VISIBLE else View.GONE
         b.tabInstall.visibility = if (tabIndex == TAB_INSTALL) View.VISIBLE else View.GONE
-        b.tabApps.visibility = if (tabIndex == TAB_APPS) View.VISIBLE else View.GONE
-        b.tabTools.visibility = if (tabIndex == TAB_TOOLS) View.VISIBLE else View.GONE
+        b.tabToolsHub.visibility = if (tabIndex == TAB_TOOLS) View.VISIBLE else View.GONE
 
         if (tabIndex == TAB_INSTALL) {
             refreshLocalStudioApks()
         }
-        if (tabIndex == TAB_APPS && adb.isConnected() && allPackages.isEmpty()) {
-            refreshWatchPackages()
-        }
         if (tabIndex == TAB_TOOLS) {
-            renderWatchHealthCard(currentDeviceInfo)
-            renderInstallHistory()
+            showToolsSubTab(activeToolsSubTab)
         }
     }
 
@@ -451,6 +476,25 @@ class MainActivity : AppCompatActivity() {
                     userManuallyDisconnected = false
                     connectToWatch(lastIp, lastPort, switchToInstallOnSuccess = true)
                 } else {
+                    discovery.start()
+                    showConnectFeedback("Scanning Wi-Fi for your Watch8...", isError = false)
+                }
+            }
+        }
+
+        b.layoutConnectionBanner.setOnClickListener {
+            if (adb.isConnected()) {
+                selectTab(TAB_TOOLS)
+                b.tabToolsSubMode.getTabAt(TOOLS_SUB_TOOLS)?.select()
+            } else {
+                selectTab(TAB_CONNECT)
+                val discovered = quickConnectCandidate
+                if (discovered != null && !isConnecting) {
+                    userManuallyDisconnected = false
+                    connectToWatch(discovered.host, discovered.port, switchToInstallOnSuccess = false)
+                } else if (!discovery.isScanning.value && !isConnecting) {
+                    userManuallyDisconnected = false
+                    autoConnectAttemptedKeys.clear()
                     discovery.start()
                     showConnectFeedback("Scanning Wi-Fi for your Watch8...", isError = false)
                 }
@@ -1667,17 +1711,19 @@ class MainActivity : AppCompatActivity() {
             b.tvConnectionStatus.text = "Connected · ${info.displayTitle}$bat$storage"
             b.tvConnectionStatus.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
             b.btnDisconnectTop.visibility = View.VISIBLE
+            b.tvConnectionBannerAction.visibility = View.GONE
         } else {
             b.statusDot.setBackgroundColor(
                 ContextCompat.getColor(this, if (dropped) R.color.status_err else R.color.status_warn)
             )
             b.tvConnectionStatus.text = if (dropped) {
-                "Connection lost — scanning Wi-Fi to reconnect..."
+                "Connection lost — tap to reconnect"
             } else {
-                "Not connected — pair & connect your Watch8"
+                "Not connected — tap here to connect Watch8"
             }
             b.tvConnectionStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
             b.btnDisconnectTop.visibility = View.GONE
+            b.tvConnectionBannerAction.visibility = View.VISIBLE
         }
         updateInstallButtonState()
     }
@@ -1686,6 +1732,12 @@ class MainActivity : AppCompatActivity() {
         val validCount = stagedQueue.count { it.isValid }
         val connected = adb.isConnected()
         val candidate = quickConnectCandidate
+        b.tvConnectionBannerAction.visibility = if (connected) View.GONE else View.VISIBLE
+        b.tvConnectionBannerAction.text = when {
+            isConnecting -> "Connecting..."
+            candidate != null -> "Reconnect ›"
+            else -> "Connect ›"
+        }
         b.btnInstallToWatch.isEnabled = validCount > 0 && !isConnecting && !isTransferActive
         b.btnInstallToWatch.text = when {
             validCount == 0 -> "Select an APK or Bundle Above"

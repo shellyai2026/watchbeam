@@ -380,20 +380,39 @@ class WatchFaceStudioEndToEndTest {
         assertEquals("#38BDF8", extracted?.colorHex)
         assertEquals(true, extracted?.showPill)
 
-        // 2. Idempotent update + 12-char clamp + XML escaping
+        // 2. Idempotent update + 12-char clamp + XML escaping + custom drag coords + Large font size
         val updated = WffApkEditor.upsertCustomTextOverlay(
             stamped,
             WffApkEditor.CustomTextStamp(
                 text = "Gomesy61&MoreChars",
                 position = WffApkEditor.TextStampPosition.TOP,
                 colorHex = "#FFFFFF",
-                showPill = false
+                showPill = false,
+                xRatio = 0.34f,
+                yRatio = 0.62f,
+                size = WffApkEditor.TextStampSize.LARGE
             )
         )
         assertTrue(WffApkEditor.validateXmlWellFormed(updated).isSuccess)
         assertEquals(1, Regex("watchbeam_custom_text").findAll(updated).count())
-        assertEquals("Gomesy61&Mor", WffApkEditor.extractCustomTextOverlay(updated)?.text)
-        assertEquals(false, WffApkEditor.extractCustomTextOverlay(updated)?.showPill)
+        val updatedExtracted = WffApkEditor.extractCustomTextOverlay(updated)
+        assertEquals("Gomesy61&Mor", updatedExtracted?.text)
+        assertEquals(false, updatedExtracted?.showPill)
+        assertEquals(WffApkEditor.TextStampSize.LARGE, updatedExtracted?.size)
+        assertEquals(0.34f, updatedExtracted?.xRatio ?: 0f, 0.005f)
+        assertEquals(0.62f, updatedExtracted?.yRatio ?: 0f, 0.005f)
+        assertTrue(updated.contains("size=\"20\""))
+
+        // 2b. Verify copy package name generator produces valid unique Android package IDs
+        val copyPkg = WffApkEditor.makeCopyPackageName("com.joe.watchface.solardigital", "Gomesy61!")
+        assertTrue("Copy package must differ from original", copyPkg != "com.joe.watchface.solardigital")
+        assertTrue(
+            "Copy package must match Android package rules: $copyPkg",
+            Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$").matches(copyPkg)
+        )
+        assertTrue("Copy package should contain slug: $copyPkg", copyPkg.contains("gomesy61"))
+        val copyPkgSame = WffApkEditor.makeCopyPackageName("com.joe.watchface.copy", "")
+        assertTrue("Copy package must still differ if already named copy", copyPkgSame != "com.joe.watchface.copy")
 
         // 3. Clearing text removes the overlay cleanly
         val cleared = WffApkEditor.upsertCustomTextOverlay(

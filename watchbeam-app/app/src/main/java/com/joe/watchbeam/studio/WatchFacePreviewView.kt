@@ -6,18 +6,23 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import java.util.Calendar
+import kotlin.math.hypot
 
 /**
  * Interactive circular Galaxy Watch8 preview widget that renders the current [WatchFaceSpec]
- * live at 15 fps (with realistic dark graphite watch bezel and Interactive / AOD mode toggle).
+ * live at 15 fps (with realistic dark graphite watch bezel and Interactive / AOD mode toggle),
+ * or displays a loaded Watch Face APK with draggable 12-character custom text!
  */
 class WatchFacePreviewView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
+
+    var onTextDragged: ((xRatio: Float, yRatio: Float) -> Unit)? = null
 
     private var spec: WatchFaceSpec = WatchFaceSpec()
     private var ambientPreview: Boolean = false
@@ -29,6 +34,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
     private var loadedApkBitmap: Bitmap? = null
     private var loadedApkTextStamp: WffApkEditor.CustomTextStamp? = null
     private var blankCanvas: Boolean = true
+    private var isDraggingText: Boolean = false
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -80,7 +86,67 @@ class WatchFacePreviewView @JvmOverloads constructor(
         loadedApkBitmap?.recycle()
         loadedApkBitmap = null
         loadedApkTextStamp = null
+        isDraggingText = false
         invalidate()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val stamp = loadedApkTextStamp
+        val canDrag = loadedApkBitmap != null && stamp != null && stamp.text.trim().isNotEmpty()
+        if (!canDrag) return super.onTouchEvent(event)
+
+        val side = minOf(width, height).toFloat()
+        if (side <= 24f) return super.onTouchEvent(event)
+        val pad = 12f
+        val drawDiameter = side - pad * 2f
+        val scale = drawDiameter / WatchFaceArtworkRenderer.SIZE.toFloat()
+        val left = (width - drawDiameter) / 2f
+        val top = (height - drawDiameter) / 2f
+
+        fun updateFromTouch(tx: Float, ty: Float): Pair<Float, Float> {
+            var cx450 = (tx - left) / scale
+            var cy450 = (ty - top) / scale
+            // Keep comfortably inside circular watch dial
+            val dx = cx450 - 225f
+            val dy = cy450 - 225f
+            val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            val maxRadius = 175f
+            if (dist > maxRadius && dist > 0.01f) {
+                cx450 = 225f + dx * (maxRadius / dist)
+                cy450 = 225f + dy * (maxRadius / dist)
+            }
+            val xr = (cx450 / 450f).coerceIn(0.18f, 0.82f)
+            val yr = (cy450 / 450f).coerceIn(0.10f, 0.90f)
+            loadedApkTextStamp = loadedApkTextStamp?.copy(xRatio = xr, yRatio = yr)
+            invalidate()
+            return xr to yr
+        }
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                isDraggingText = true
+                updateFromTouch(event.x, event.y)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (isDraggingText) {
+                    updateFromTouch(event.x, event.y)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (isDraggingText) {
+                    val (xr, yr) = updateFromTouch(event.x, event.y)
+                    isDraggingText = false
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    invalidate()
+                    onTextDragged?.invoke(xr, yr)
+                    return true
+                }
+            }
+        }
+        return super.onTouchEvent(event)
     }
 
     fun updateSpec(newSpec: WatchFaceSpec) {
@@ -256,8 +322,8 @@ class WatchFacePreviewView @JvmOverloads constructor(
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText("Ready to Build", 225f, 206f, titlePaint)
-        canvas.drawText("Load an APK below", 225f, 240f, subPaint)
-        canvas.drawText("or tap Robots", 225f, 266f, subPaint)
+        canvas.drawText("Tap a face below", 225f, 240f, subPaint)
+        canvas.drawText("or open Robots", 225f, 266f, subPaint)
         canvas.restore()
     }
 
@@ -282,12 +348,25 @@ class WatchFacePreviewView @JvmOverloads constructor(
         // Draw live 12-character custom text stamp at exact WffApkEditor coordinates!
         val text = stamp?.text?.trim()?.take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH).orEmpty()
         if (text.isNotEmpty() && stamp != null) {
-            val pillW = 188f
-            val pillH = 30f
-            val pillX = (450f - pillW) / 2f
-            val pillY = ((450f * stamp.position.yRatio) - pillH / 2f).coerceIn(18f, 450f - pillH - 18f)
+            val pillW = stamp.size.pillW.toFloat()
+            val pillH = stamp.size.pillH.toFloat()
+            val clampedX = stamp.xRatio.coerceIn(0.18f, 0.82f)
+            val clampedY = stamp.yRatio.coerceIn(0.10f, 0.90f)
+            val pillX = ((450f * clampedX) - pillW / 2f).coerceIn(16f, 450f - pillW - 16f)
+            val pillY = ((450f * clampedY) - pillH / 2f).coerceIn(18f, 450f - pillH - 18f)
             val radius = pillH / 2f
             val accentColor = runCatching { Color.parseColor(stamp.colorHex) }.getOrDefault(0xFFF59E0B.toInt())
+
+            if (isDraggingText) {
+                val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f
+                    color = 0xAA38BDF8.toInt()
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f, 6f), 0f)
+                }
+                val guideRect = android.graphics.RectF(pillX - 6f, pillY - 6f, pillX + pillW + 6f, pillY + pillH + 6f)
+                canvas.drawRoundRect(guideRect, radius + 6f, radius + 6f, guidePaint)
+            }
 
             if (stamp.showPill && !ambientPreview) {
                 val pillRect = android.graphics.RectF(pillX + 1f, pillY + 1f, pillX + pillW - 1f, pillY + pillH - 1f)
@@ -307,13 +386,13 @@ class WatchFacePreviewView @JvmOverloads constructor(
             val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accentColor
                 alpha = if (ambientPreview) 150 else 255
-                textSize = 16f
+                textSize = stamp.size.fontSize.toFloat()
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val fm = txtPaint.fontMetrics
             val baseline = pillY + pillH / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText(text, 225f, baseline, txtPaint)
+            canvas.drawText(text, pillX + pillW / 2f, baseline, txtPaint)
         }
         canvas.restore()
     }

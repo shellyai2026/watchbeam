@@ -46,11 +46,16 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/layoutConnectionBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingVertical="4dp">
 
             <View
                 android:id="@+id/statusDot"
@@ -67,6 +72,16 @@
                 android:text="Not connected — pair &amp; connect your Watch8"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvConnectionBannerAction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Connect ›"
+                android:textColor="@color/accent_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
@@ -702,7 +717,37 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- ==================== TAB 3: WATCH APPS ==================== -->
+        <!-- ==================== TAB 5: WATCH TOOLS & APPS HUB ==================== -->
+        <LinearLayout
+            android:id="@+id/tabToolsHub"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tabToolsSubMode"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:background="@color/bg_surface_alt"
+                app:tabGravity="fill"
+                app:tabIndicatorColor="@color/accent_primary"
+                app:tabIndicatorHeight="2.5dp"
+                app:tabMode="fixed"
+                app:tabSelectedTextColor="@color/accent_primary"
+                app:tabTextColor="@color/text_secondary" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/border_subtle" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+        <!-- ==================== SUB-TAB: WATCH APPS ==================== -->
         <LinearLayout
             android:id="@+id/tabApps"
             android:layout_width="match_parent"
@@ -1144,6 +1189,8 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </ScrollView>
+            </FrameLayout>
+        </LinearLayout>
 
         <!-- ==================== TAB 5: ROBOT & WATCH FACE BUILDER ==================== -->
         <LinearLayout
@@ -2100,6 +2147,37 @@
                                 android:text="Solar Digital" />
                         </LinearLayout>
 
+                        <!-- Visual Watch Face Gallery (1-tap round thumbnails for saved/loaded/built APKs) -->
+                        <LinearLayout
+                            android:id="@+id/layoutWatchFaceGallerySection"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="My Watch Faces (Tap to Load · Hold to Remove)"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <HorizontalScrollView
+                                android:id="@+id/scrollWatchFaceGallery"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:id="@+id/layoutWatchFaceGallery"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal" />
+                            </HorizontalScrollView>
+                        </LinearLayout>
+
                         <LinearLayout
                             android:id="@+id/layoutBuildQuickShortcuts"
                             android:layout_width="match_parent"
@@ -2176,22 +2254,23 @@
                                     android:singleLine="true" />
                             </com.google.android.material.textfield.TextInputLayout>
 
-                            <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switchEditInstallAsCopy"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
-                                android:hint="Package ID (keep same to update, change to install alongside)">
+                                android:checked="false"
+                                android:text="Keep Original &amp; Install as Copy"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp" />
 
-                                <com.google.android.material.textfield.TextInputEditText
-                                    android:id="@+id/etEditApkPackage"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:fontFamily="monospace"
-                                    android:inputType="textNoSuggestions"
-                                    android:singleLine="true"
-                                    android:textSize="12sp" />
-                            </com.google.android.material.textfield.TextInputLayout>
+                            <TextView
+                                android:id="@+id/tvEditInstallModeHint"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Off: updates this watch face in-place. On: keeps both on your Watch8."
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
 
                             <!-- Write Custom Text directly onto ANY loaded watch face APK -->
                             <LinearLayout
@@ -2215,7 +2294,7 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="Stamps custom text (e.g. Gomesy61) directly onto this watch face. Tap 'Preview Live (60 FPS)' above to check placement."
+                                    android:text="Type text (e.g. Gomesy61), then drag it with your finger on the watch preview above!"
                                     android:textColor="@color/text_secondary"
                                     android:textSize="11sp" />
 
@@ -2240,7 +2319,24 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="6dp"
-                                    android:text="Text Position"
+                                    android:text="Text Size"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipGroupEditTextSize"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    app:selectionRequired="true"
+                                    app:singleSelection="true" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:text="Quick Position (or drag directly on preview)"
                                     android:textColor="@color/text_secondary"
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
@@ -2345,25 +2441,49 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="34dp"
                                 android:layout_marginTop="8dp"
-                                android:text="Show Advanced XML Source ▾"
+                                android:text="Show Advanced XML &amp; Package ID ▾"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="12sp" />
 
-                            <EditText
-                                android:id="@+id/etEditWatchFaceXml"
+                            <LinearLayout
+                                android:id="@+id/layoutAdvancedApkOptions"
                                 android:layout_width="match_parent"
-                                android:layout_height="200dp"
-                                android:layout_marginTop="4dp"
-                                android:background="@color/log_bg"
-                                android:fontFamily="monospace"
-                                android:gravity="top|start"
-                                android:hint="watchface.xml content..."
-                                android:inputType="textMultiLine|textNoSuggestions"
-                                android:padding="10dp"
-                                android:scrollbars="vertical"
-                                android:textColor="@color/text_primary"
-                                android:textSize="11sp"
-                                android:visibility="gone" />
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <com.google.android.material.textfield.TextInputLayout
+                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:hint="Package ID (advanced override)">
+
+                                    <com.google.android.material.textfield.TextInputEditText
+                                        android:id="@+id/etEditApkPackage"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="monospace"
+                                        android:inputType="textNoSuggestions"
+                                        android:singleLine="true"
+                                        android:textSize="12sp" />
+                                </com.google.android.material.textfield.TextInputLayout>
+
+                                <EditText
+                                    android:id="@+id/etEditWatchFaceXml"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="200dp"
+                                    android:layout_marginTop="6dp"
+                                    android:background="@color/log_bg"
+                                    android:fontFamily="monospace"
+                                    android:gravity="top|start"
+                                    android:hint="watchface.xml content..."
+                                    android:inputType="textMultiLine|textNoSuggestions"
+                                    android:padding="10dp"
+                                    android:scrollbars="vertical"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -2425,7 +2545,7 @@
         android:layout_height="1dp"
         android:background="@color/border_subtle" />
 
-    <!-- Bottom 6-Tab Navigation Bar (Connect · Preview · Studio · Install · Apps · Tools) -->
+    <!-- Bottom 5-Tab Navigation Bar (Connect · Preview · Build · Install · Tools) -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/bottomTabBar"
         android:layout_width="match_parent"
