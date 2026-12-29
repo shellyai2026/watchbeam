@@ -706,24 +706,10 @@ object WatchFaceArtworkRenderer {
         val cleanSig = spec.customSignature.trim().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
         if (cleanSig.isNotEmpty()) {
             if (spec.robotEnabled) {
-                val pillRect = RectF(136f, 309f, 314f, 333f)
-                if (!ambientMode) {
-                    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.FILL
-                        color = 0xCC080D18.toInt()
-                    }
-                    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = 1.4f
-                        color = accent
-                    }
-                    canvas.drawRoundRect(pillRect, 12f, 12f, fillPaint)
-                    canvas.drawRoundRect(pillRect, 12f, 12f, strokePaint)
-                }
                 val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.WHITE
                     alpha = if (ambientMode) 145 else 255
-                    textSize = 15f
+                    textSize = 16f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                 }

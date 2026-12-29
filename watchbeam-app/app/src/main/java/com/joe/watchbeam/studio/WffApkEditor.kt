@@ -196,16 +196,17 @@ object WffApkEditor {
     }
 
     enum class TextStampSize(val label: String, val fontSize: Int, val pillW: Int, val pillH: Int) {
-        SMALL("Small", 13, 152, 26),
-        MEDIUM("Medium", 16, 188, 30),
-        LARGE("Large", 20, 224, 36)
+        SMALL("Small", 14, 152, 26),
+        MEDIUM("Medium", 18, 196, 32),
+        LARGE("Large", 24, 248, 40),
+        XL("XL", 30, 300, 48)
     }
 
     data class CustomTextStamp(
         val text: String,
         val position: TextStampPosition = TextStampPosition.BOTTOM,
         val colorHex: String = "#F59E0B",
-        val showPill: Boolean = true,
+        val showPill: Boolean = false,
         val xRatio: Float = 0.50f,
         val yRatio: Float = position.yRatio,
         val size: TextStampSize = TextStampSize.MEDIUM
@@ -243,7 +244,7 @@ object WffApkEditor {
     /**
      * Inserts, updates, or removes a WFF v2 XSD-compliant custom text overlay (up to 12 characters,
      * e.g. "Gomesy61") inside `<Scene>...</Scene>` of ANY existing watch face `watchface.xml`.
-     * Supports free X/Y drag placement and Small / Medium / Large text sizing.
+     * Supports free X/Y drag placement, Small/Medium/Large/XL sizing, and borderless text by default.
      * Idempotent: calling again replaces the previous WatchBeam text stamp cleanly.
      */
     fun upsertCustomTextOverlay(xml: String, stamp: CustomTextStamp): String {
@@ -263,14 +264,16 @@ object WffApkEditor {
         val scale = canvasW / 450f
         val clampedX = stamp.xRatio.coerceIn(0.18f, 0.82f)
         val clampedY = stamp.yRatio.coerceIn(0.10f, 0.90f)
-        val pillW = (stamp.size.pillW * scale).toInt()
+        val pillW = (stamp.size.pillW * scale).toInt().coerceAtMost(canvasW - (24 * scale).toInt())
         val pillH = (stamp.size.pillH * scale).toInt()
-        val pillX = ((canvasW * clampedX) - pillW / 2f).toInt()
-            .coerceIn((16 * scale).toInt(), canvasW - pillW - (16 * scale).toInt())
-        val pillY = ((canvasH * clampedY) - pillH / 2f).toInt()
-            .coerceIn((18 * scale).toInt(), canvasH - pillH - (18 * scale).toInt())
+        val minX = (12 * scale).toInt()
+        val maxX = (canvasW - pillW - minX).coerceAtLeast(minX)
+        val minY = (14 * scale).toInt()
+        val maxY = (canvasH - pillH - minY).coerceAtLeast(minY)
+        val pillX = ((canvasW * clampedX) - pillW / 2f).toInt().coerceIn(minX, maxX)
+        val pillY = ((canvasH * clampedY) - pillH / 2f).toInt().coerceIn(minY, maxY)
         val radius = (pillH / 2).coerceAtLeast(8)
-        val fontSize = (stamp.size.fontSize * scale).toInt().coerceIn(10, 32)
+        val fontSize = (stamp.size.fontSize * scale).toInt().coerceIn(10, 40)
 
         val argb = normalizeArgb(stamp.colorHex)
         val escaped = escapeXml(cleanText)
@@ -284,15 +287,14 @@ object WffApkEditor {
             appendLine("""        <Group name="watchbeam_custom_text" x="0" y="0" width="$canvasW" height="$canvasH" alpha="255">""")
             appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
             if (stamp.showPill) {
-                appendLine("""            <PartDraw x="$pillX" y="$pillY" width="$pillW" height="$pillH" alpha="220">""")
+                appendLine("""            <PartDraw x="$pillX" y="$pillY" width="$pillW" height="$pillH" alpha="185">""")
                 appendLine("""                <Variant mode="AMBIENT" target="alpha" value="0" />""")
-                appendLine("""                <RoundRectangle x="1" y="1" width="${pillW - 2}" height="${pillH - 2}" cornerRadiusX="$radius" cornerRadiusY="$radius">""")
-                appendLine("""                    <Fill color="#CC080D18" />""")
-                appendLine("""                    <Stroke thickness="1.5" color="$argb" />""")
+                appendLine("""                <RoundRectangle x="0" y="0" width="$pillW" height="$pillH" cornerRadiusX="$radius" cornerRadiusY="$radius">""")
+                appendLine("""                    <Fill color="#AA080D18" />""")
                 appendLine("""                </RoundRectangle>""")
                 appendLine("""            </PartDraw>""")
             }
-            appendLine("""            <PartText x="${pillX + 6}" y="${pillY + 2}" width="${pillW - 12}" height="${pillH - 4}" alpha="255">""")
+            appendLine("""            <PartText x="${pillX + 4}" y="${pillY + 1}" width="${pillW - 8}" height="${pillH - 2}" alpha="255">""")
             appendLine("""                <Text align="CENTER" ellipsis="TRUE">""")
             appendLine("""                    <Font family="SYNC_TO_DEVICE" size="$fontSize" weight="BOLD" color="$argb">$escaped</Font>""")
             appendLine("""                </Text>""")
@@ -318,7 +320,7 @@ object WffApkEditor {
         val posName = Regex("""\bpos=([A-Z_]+)""").find(block)?.groupValues?.get(1)
         val position = TextStampPosition.entries.firstOrNull { it.name == posName } ?: TextStampPosition.BOTTOM
         val colorHex = Regex("""\bcolor=(#[0-9A-Fa-f]{6,8})""").find(block)?.groupValues?.get(1) ?: "#F59E0B"
-        val showPill = Regex("""\bpill=(true|false)""").find(block)?.groupValues?.get(1)?.toBoolean() ?: true
+        val showPill = Regex("""\bpill=(true|false)""").find(block)?.groupValues?.get(1)?.toBoolean() ?: false
         val xRatio = Regex("""\bx=([0-9.]+)""").find(block)?.groupValues?.get(1)?.toFloatOrNull()?.coerceIn(0.18f, 0.82f)
             ?: 0.50f
         val yRatio = Regex("""\by=([0-9.]+)""").find(block)?.groupValues?.get(1)?.toFloatOrNull()?.coerceIn(0.10f, 0.90f)

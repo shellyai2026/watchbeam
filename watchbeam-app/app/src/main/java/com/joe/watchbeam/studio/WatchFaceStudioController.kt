@@ -1885,12 +1885,16 @@ class WatchFaceStudioController(
         }
 
         val textColors = listOf(
-            "Gold" to "#F59E0B",
+            "Black" to "#111827",
             "White" to "#FFFFFF",
+            "Red" to "#DC2626",
+            "Blue" to "#1D4ED8",
+            "Gold" to "#F59E0B",
             "Cyan" to "#38BDF8",
-            "Mint" to "#22C55E",
-            "Red" to "#EF4444",
-            "Black" to "#111827"
+            "Green" to "#16A34A",
+            "Orange" to "#EA580C",
+            "Purple" to "#9333EA",
+            "Pink" to "#EC4899"
         )
         b.chipGroupEditTextColor.removeAllViews()
         textColors.forEach { (label, hex) ->
@@ -1898,6 +1902,8 @@ class WatchFaceStudioController(
                 text = label
                 tag = hex
                 isCheckable = true
+                chipStrokeWidth = 3f
+                chipStrokeColor = ColorStateList.valueOf(Color.parseColor(hex))
                 setOnClickListener {
                     if (suppressEditTextSync) return@setOnClickListener
                     editCustomTextStamp = editCustomTextStamp.copy(colorHex = hex)

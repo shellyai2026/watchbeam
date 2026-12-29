@@ -360,27 +360,28 @@ class WatchFaceStudioEndToEndTest {
         val project = WffApkEditor.loadApk(context = null, apkFile = solarApk, fallbackName = "Solar Digital")
         val baseXml = requireNotNull(project.watchFaceXml)
 
-        // 1. Stamp "Gomesy61" onto Solar Digital watchface.xml
+        // 1. Stamp "Gomesy61" onto Solar Digital watchface.xml — borderless text-only by default!
         val stamped = WffApkEditor.upsertCustomTextOverlay(
             baseXml,
             WffApkEditor.CustomTextStamp(
                 text = "Gomesy61",
                 position = WffApkEditor.TextStampPosition.BOTTOM,
-                colorHex = "#38BDF8",
-                showPill = true
+                colorHex = "#38BDF8"
             )
         )
         assertTrue(WffApkEditor.validateXmlWellFormed(stamped).isSuccess)
         assertTrue(stamped.contains("Gomesy61"))
         assertTrue(stamped.contains("watchbeam_custom_text"))
+        val stampedBlock = stamped.substringAfter("WATCHBEAM_CUSTOM_TEXT_START").substringBefore("WATCHBEAM_CUSTOM_TEXT_END")
+        assertTrue("Default custom text should be borderless (no PartDraw/Stroke)", !stampedBlock.contains("<PartDraw") && !stampedBlock.contains("<Stroke"))
 
         val extracted = WffApkEditor.extractCustomTextOverlay(stamped)
         assertEquals("Gomesy61", extracted?.text)
         assertEquals(WffApkEditor.TextStampPosition.BOTTOM, extracted?.position)
         assertEquals("#38BDF8", extracted?.colorHex)
-        assertEquals(true, extracted?.showPill)
+        assertEquals(false, extracted?.showPill)
 
-        // 2. Idempotent update + 12-char clamp + XML escaping + custom drag coords + Large font size
+        // 2. Idempotent update + 12-char clamp + XML escaping + custom drag coords + XL font size
         val updated = WffApkEditor.upsertCustomTextOverlay(
             stamped,
             WffApkEditor.CustomTextStamp(
@@ -390,7 +391,7 @@ class WatchFaceStudioEndToEndTest {
                 showPill = false,
                 xRatio = 0.34f,
                 yRatio = 0.62f,
-                size = WffApkEditor.TextStampSize.LARGE
+                size = WffApkEditor.TextStampSize.XL
             )
         )
         assertTrue(WffApkEditor.validateXmlWellFormed(updated).isSuccess)
@@ -398,10 +399,10 @@ class WatchFaceStudioEndToEndTest {
         val updatedExtracted = WffApkEditor.extractCustomTextOverlay(updated)
         assertEquals("Gomesy61&Mor", updatedExtracted?.text)
         assertEquals(false, updatedExtracted?.showPill)
-        assertEquals(WffApkEditor.TextStampSize.LARGE, updatedExtracted?.size)
+        assertEquals(WffApkEditor.TextStampSize.XL, updatedExtracted?.size)
         assertEquals(0.34f, updatedExtracted?.xRatio ?: 0f, 0.005f)
         assertEquals(0.62f, updatedExtracted?.yRatio ?: 0f, 0.005f)
-        assertTrue(updated.contains("size=\"20\""))
+        assertTrue(updated.contains("size=\"30\""))
 
         // 2b. Verify copy package name generator produces valid unique Android package IDs
         val copyPkg = WffApkEditor.makeCopyPackageName("com.joe.watchface.solardigital", "Gomesy61!")

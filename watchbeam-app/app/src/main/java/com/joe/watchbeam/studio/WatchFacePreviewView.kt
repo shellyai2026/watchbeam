@@ -348,12 +348,14 @@ class WatchFacePreviewView @JvmOverloads constructor(
         // Draw live 12-character custom text stamp at exact WffApkEditor coordinates!
         val text = stamp?.text?.trim()?.take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH).orEmpty()
         if (text.isNotEmpty() && stamp != null) {
-            val pillW = stamp.size.pillW.toFloat()
+            val pillW = stamp.size.pillW.toFloat().coerceAtMost(426f)
             val pillH = stamp.size.pillH.toFloat()
             val clampedX = stamp.xRatio.coerceIn(0.18f, 0.82f)
             val clampedY = stamp.yRatio.coerceIn(0.10f, 0.90f)
-            val pillX = ((450f * clampedX) - pillW / 2f).coerceIn(16f, 450f - pillW - 16f)
-            val pillY = ((450f * clampedY) - pillH / 2f).coerceIn(18f, 450f - pillH - 18f)
+            val maxX = (450f - pillW - 12f).coerceAtLeast(12f)
+            val maxY = (450f - pillH - 14f).coerceAtLeast(14f)
+            val pillX = ((450f * clampedX) - pillW / 2f).coerceIn(12f, maxX)
+            val pillY = ((450f * clampedY) - pillH / 2f).coerceIn(14f, maxY)
             val radius = pillH / 2f
             val accentColor = runCatching { Color.parseColor(stamp.colorHex) }.getOrDefault(0xFFF59E0B.toInt())
 
@@ -369,18 +371,12 @@ class WatchFacePreviewView @JvmOverloads constructor(
             }
 
             if (stamp.showPill && !ambientPreview) {
-                val pillRect = android.graphics.RectF(pillX + 1f, pillY + 1f, pillX + pillW - 1f, pillY + pillH - 1f)
+                val pillRect = android.graphics.RectF(pillX, pillY, pillX + pillW, pillY + pillH)
                 val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.FILL
-                    color = 0xCC080D18.toInt()
-                }
-                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = 1.6f
-                    color = accentColor
+                    color = 0xAA080D18.toInt()
                 }
                 canvas.drawRoundRect(pillRect, radius, radius, fillPaint)
-                canvas.drawRoundRect(pillRect, radius, radius, strokePaint)
             }
 
             val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

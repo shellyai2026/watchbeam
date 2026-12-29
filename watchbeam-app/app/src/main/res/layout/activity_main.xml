@@ -39,7 +39,7 @@
                 android:background="@color/bg_surface_alt"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
-                android:text="v2.8.1"
+                android:text="v2.8.2"
                 android:textColor="@color/accent_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -2388,8 +2388,8 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
-                                    android:checked="true"
-                                    android:text="Dark Backdrop Pill (keeps text readable)"
+                                    android:checked="false"
+                                    android:text="Dark Shade Behind Text (Off = Text Only)"
                                     android:textColor="@color/text_primary"
                                     android:textSize="12sp" />
                             </LinearLayout>
