@@ -80,6 +80,8 @@ class WatchFaceStudioController(
     private var loadedProject: WffApkEditor.LoadedApkProject? = null
     private var selectedDrawableEntry: String? = null
     private val replacedDrawables = LinkedHashMap<String, ByteArray>()
+    private var editCustomTextStamp = WffApkEditor.CustomTextStamp(text = "")
+    private var suppressEditTextSync = false
 
     fun setup() {
         populateBuilderCategoryBar()
@@ -94,6 +96,7 @@ class WatchFaceStudioController(
         populateTimeColorChips()
         populateDateFormatChips()
         populateComplicationChips()
+        populateEditCustomTextChips()
         bindControls()
         renderSavedDrafts()
         applySpecToUi(currentSpec)
@@ -203,6 +206,10 @@ class WatchFaceStudioController(
             project.watchFaceXml ?: "<!-- Not a Watch Face Format APK. Install regular Wear OS apps directly from the Install tab! -->"
         )
         b.etEditWatchFaceXml.isEnabled = project.watchFaceXml != null
+        b.layoutEditCustomText.visibility = if (project.watchFaceXml != null) View.VISIBLE else View.GONE
+        editCustomTextStamp = project.watchFaceXml?.let { WffApkEditor.extractCustomTextOverlay(it) }
+            ?: WffApkEditor.CustomTextStamp(text = "")
+        syncEditCustomTextUi()
         b.btnImportIntoVisualStudio.isEnabled = project.isWatchFaceFormat
         b.btnImportIntoVisualStudio.alpha = if (project.isWatchFaceFormat) 1.0f else 0.45f
 
@@ -487,9 +494,22 @@ class WatchFaceStudioController(
             b.tvStudioPackageId.text = "Package: ${currentSpec.packageName} · v1.0.${currentSpec.versionCode}"
         }
 
+        b.etEditCustomText.doAfterTextChanged { text ->
+            if (suppressEditTextSync) return@doAfterTextChanged
+            val value = text?.toString()?.trim().orEmpty().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
+            editCustomTextStamp = editCustomTextStamp.copy(text = value)
+            syncCustomTextIntoEditedXml()
+        }
+
+        b.switchEditCustomTextPill.setOnCheckedChangeListener { _, checked ->
+            if (suppressEditTextSync) return@setOnCheckedChangeListener
+            editCustomTextStamp = editCustomTextStamp.copy(showPill = checked)
+            syncCustomTextIntoEditedXml()
+        }
+
         b.etStudioSignature.doAfterTextChanged { text ->
             if (suppressUiSync) return@doAfterTextChanged
-            val sig = text?.toString()?.trim().orEmpty().take(18)
+            val sig = text?.toString()?.trim().orEmpty().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
             currentSpec = currentSpec.copy(customSignature = sig)
             refreshPreview()
         }
@@ -1306,5 +1326,69 @@ class WatchFaceStudioController(
         b.tvStudioStatus.setTextColor(
             ContextCompat.getColor(context, if (isError) R.color.status_err else R.color.status_ok)
         )
+    }
+
+    private fun populateEditCustomTextChips() {
+        b.chipGroupEditTextPos.removeAllViews()
+        WffApkEditor.TextStampPosition.entries.forEach { pos ->
+            val chip = Chip(context).apply {
+                text = pos.label
+                tag = pos
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressEditTextSync) return@setOnClickListener
+                    editCustomTextStamp = editCustomTextStamp.copy(position = pos)
+                    syncCustomTextIntoEditedXml()
+                }
+            }
+            b.chipGroupEditTextPos.addView(chip)
+        }
+
+        val textColors = listOf(
+            "Gold" to "#F59E0B",
+            "White" to "#FFFFFF",
+            "Cyan" to "#38BDF8",
+            "Mint" to "#22C55E",
+            "Red" to "#EF4444",
+            "Black" to "#111827"
+        )
+        b.chipGroupEditTextColor.removeAllViews()
+        textColors.forEach { (label, hex) ->
+            val chip = Chip(context).apply {
+                text = label
+                tag = hex
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressEditTextSync) return@setOnClickListener
+                    editCustomTextStamp = editCustomTextStamp.copy(colorHex = hex)
+                    syncCustomTextIntoEditedXml()
+                }
+            }
+            b.chipGroupEditTextColor.addView(chip)
+        }
+        syncEditCustomTextUi()
+    }
+
+    private fun syncEditCustomTextUi() {
+        suppressEditTextSync = true
+        try {
+            b.etEditCustomText.setText(editCustomTextStamp.text)
+            selectChipByTag(b.chipGroupEditTextPos, editCustomTextStamp.position)
+            selectChipByTag(b.chipGroupEditTextColor, editCustomTextStamp.colorHex.uppercase())
+            b.switchEditCustomTextPill.isChecked = editCustomTextStamp.showPill
+        } finally {
+            suppressEditTextSync = false
+        }
+    }
+
+    private fun syncCustomTextIntoEditedXml() {
+        val project = loadedProject ?: return
+        if (project.watchFaceXml == null) return
+        val currentXml = b.etEditWatchFaceXml.text?.toString().orEmpty()
+        if (currentXml.isBlank()) return
+        val updated = WffApkEditor.upsertCustomTextOverlay(currentXml, editCustomTextStamp)
+        if (updated != currentXml) {
+            b.etEditWatchFaceXml.setText(updated)
+        }
     }
 }

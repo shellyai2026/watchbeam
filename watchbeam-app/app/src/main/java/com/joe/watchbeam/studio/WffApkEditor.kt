@@ -182,6 +182,130 @@ object WffApkEditor {
         )
     }
 
+    const val MAX_CUSTOM_TEXT_LENGTH = 12
+
+    private const val CUSTOM_TEXT_START = "<!-- WATCHBEAM_CUSTOM_TEXT_START -->"
+    private const val CUSTOM_TEXT_END = "<!-- WATCHBEAM_CUSTOM_TEXT_END -->"
+
+    enum class TextStampPosition(val label: String, val yRatio: Float) {
+        TOP("Top", 0.140f),
+        UPPER("Upper", 0.255f),
+        CENTER("Center", 0.470f),
+        LOWER("Lower", 0.680f),
+        BOTTOM("Bottom", 0.835f)
+    }
+
+    data class CustomTextStamp(
+        val text: String,
+        val position: TextStampPosition = TextStampPosition.BOTTOM,
+        val colorHex: String = "#F59E0B",
+        val showPill: Boolean = true
+    )
+
+    /**
+     * Inserts, updates, or removes a WFF v2 XSD-compliant custom text overlay (up to 12 characters,
+     * e.g. "Gomesy61") inside `<Scene>...</Scene>` of ANY existing watch face `watchface.xml`.
+     * Idempotent: calling again replaces the previous WatchBeam text stamp cleanly.
+     */
+    fun upsertCustomTextOverlay(xml: String, stamp: CustomTextStamp): String {
+        val stripped = stripCustomTextOverlay(xml)
+        val cleanText = stamp.text.trim().take(MAX_CUSTOM_TEXT_LENGTH)
+        if (cleanText.isEmpty()) return stripped
+
+        val sceneCloseIdx = stripped.lastIndexOf("</Scene>")
+        if (sceneCloseIdx < 0) return stripped
+
+        // Detect canvas dimensions from <WatchFace width="..." height="..."> (defaults to 450x450)
+        val canvasW = Regex("""<WatchFace[^>]*\bwidth="(\d+)"""").find(stripped)
+            ?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(200, 1000) ?: 450
+        val canvasH = Regex("""<WatchFace[^>]*\bheight="(\d+)"""").find(stripped)
+            ?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(200, 1000) ?: 450
+
+        val scale = canvasW / 450f
+        val pillW = (188 * scale).toInt()
+        val pillH = (30 * scale).toInt()
+        val pillX = (canvasW - pillW) / 2
+        val pillY = ((canvasH * stamp.position.yRatio) - pillH / 2f).toInt()
+            .coerceIn((18 * scale).toInt(), canvasH - pillH - (18 * scale).toInt())
+        val radius = (pillH / 2).coerceAtLeast(8)
+        val fontSize = (16 * scale).toInt().coerceIn(12, 28)
+
+        val argb = normalizeArgb(stamp.colorHex)
+        val escaped = escapeXml(cleanText)
+
+        val block = buildString {
+            appendLine()
+            appendLine("        $CUSTOM_TEXT_START")
+            appendLine("        <!-- pos=${stamp.position.name} color=${stamp.colorHex.uppercase()} pill=${stamp.showPill} -->")
+            appendLine("""        <Group name="watchbeam_custom_text" x="0" y="0" width="$canvasW" height="$canvasH" alpha="255">""")
+            appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
+            if (stamp.showPill) {
+                appendLine("""            <PartDraw x="$pillX" y="$pillY" width="$pillW" height="$pillH" alpha="220">""")
+                appendLine("""                <Variant mode="AMBIENT" target="alpha" value="0" />""")
+                appendLine("""                <RoundRectangle x="1" y="1" width="${pillW - 2}" height="${pillH - 2}" cornerRadiusX="$radius" cornerRadiusY="$radius">""")
+                appendLine("""                    <Fill color="#CC080D18" />""")
+                appendLine("""                    <Stroke thickness="1.5" color="$argb" />""")
+                appendLine("""                </RoundRectangle>""")
+                appendLine("""            </PartDraw>""")
+            }
+            appendLine("""            <PartText x="${pillX + 6}" y="${pillY + 2}" width="${pillW - 12}" height="${pillH - 4}" alpha="255">""")
+            appendLine("""                <Text align="CENTER" ellipsis="TRUE">""")
+            appendLine("""                    <Font family="SYNC_TO_DEVICE" size="$fontSize" weight="BOLD" color="$argb">$escaped</Font>""")
+            appendLine("""                </Text>""")
+            appendLine("""            </PartText>""")
+            appendLine("""        </Group>""")
+            append("        $CUSTOM_TEXT_END\n    ")
+        }
+
+        return stripped.substring(0, sceneCloseIdx) + block + stripped.substring(sceneCloseIdx)
+    }
+
+    /**
+     * Reads back an existing WatchBeam custom text stamp from `watchface.xml`, if present.
+     */
+    fun extractCustomTextOverlay(xml: String): CustomTextStamp? {
+        val start = xml.indexOf(CUSTOM_TEXT_START)
+        val end = xml.indexOf(CUSTOM_TEXT_END)
+        if (start < 0 || end <= start) return null
+        val block = xml.substring(start, end)
+        val rawText = Regex("""<Font[^>]*>([^<]*)</Font>""").find(block)?.groupValues?.get(1) ?: return null
+        val text = unescapeXml(rawText).trim().take(MAX_CUSTOM_TEXT_LENGTH)
+        if (text.isEmpty()) return null
+        val posName = Regex("""\bpos=([A-Z_]+)""").find(block)?.groupValues?.get(1)
+        val position = TextStampPosition.entries.firstOrNull { it.name == posName } ?: TextStampPosition.BOTTOM
+        val colorHex = Regex("""\bcolor=(#[0-9A-Fa-f]{6,8})""").find(block)?.groupValues?.get(1) ?: "#F59E0B"
+        val showPill = Regex("""\bpill=(true|false)""").find(block)?.groupValues?.get(1)?.toBoolean() ?: true
+        return CustomTextStamp(text = text, position = position, colorHex = colorHex, showPill = showPill)
+    }
+
+    private fun stripCustomTextOverlay(xml: String): String {
+        val regex = Regex("""\r?\n?[ \t]*<!-- WATCHBEAM_CUSTOM_TEXT_START -->[\s\S]*?<!-- WATCHBEAM_CUSTOM_TEXT_END -->[ \t]*\r?\n?""")
+        return xml.replace(regex, "\n    ").replace(Regex("""\n[ \t]*\n([ \t]*</Scene>)"""), "\n$1")
+    }
+
+    private fun normalizeArgb(hex: String): String {
+        val clean = hex.trim().removePrefix("#")
+        return when (clean.length) {
+            6 -> "#FF${clean.uppercase()}"
+            8 -> "#${clean.uppercase()}"
+            else -> "#FFF59E0B"
+        }
+    }
+
+    private fun escapeXml(input: String): String =
+        input.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
+
+    private fun unescapeXml(input: String): String =
+        input.replace("&apos;", "'")
+            .replace("&quot;", "\"")
+            .replace("&gt;", ">")
+            .replace("&lt;", "<")
+            .replace("&amp;", "&")
+
     /**
      * Validates that edited `watchface.xml` is well-formed XML before repacking.
      */

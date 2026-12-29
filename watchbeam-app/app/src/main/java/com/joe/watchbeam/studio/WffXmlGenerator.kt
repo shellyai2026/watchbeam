@@ -64,16 +64,35 @@ object WffXmlGenerator {
                 appendRobotAssembly(this, spec.robotAnim)
             }
 
-            // 5. Custom Text Signature / Monogram (if set)
-            val cleanSig = escapeXml(spec.customSignature.trim().take(18))
-            if (cleanSig.isNotEmpty() && !spec.robotEnabled) {
-                val sigY = if (spec.showDate) 62 else 82
-                appendLine("""        <PartText x="115" y="$sigY" width="220" height="22" alpha="210">""")
-                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="100" />""")
-                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
-                appendLine("""                <Font family="SYNC_TO_DEVICE" size="13" weight="BOLD" color="#FFE2E8F0">$cleanSig</Font>""")
-                appendLine("""            </Text>""")
-                appendLine("""        </PartText>""")
+            // 5. Custom Text Signature / Nameplate (up to 12 chars, works on BOTH Robot & Classic watch faces!)
+            val cleanSig = escapeXml(spec.customSignature.trim().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH))
+            if (cleanSig.isNotEmpty()) {
+                if (spec.robotEnabled) {
+                    val pillY = 308
+                    appendLine("""        <Group name="robot_custom_nameplate" x="0" y="0" width="450" height="450" alpha="255">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="145" />""")
+                    appendLine("""            <PartDraw x="135" y="$pillY" width="180" height="26" alpha="215">""")
+                    appendLine("""                <Variant mode="AMBIENT" target="alpha" value="0" />""")
+                    appendLine("""                <RoundRectangle x="1" y="1" width="178" height="24" cornerRadiusX="12" cornerRadiusY="12">""")
+                    appendLine("""                    <Fill color="#CC080D18" />""")
+                    appendLine("""                    <Stroke thickness="1.3" color="[CONFIGURATION.themeColor.0]" />""")
+                    appendLine("""                </RoundRectangle>""")
+                    appendLine("""            </PartDraw>""")
+                    appendLine("""            <PartText x="141" y="${pillY + 2}" width="168" height="22" alpha="255">""")
+                    appendLine("""                <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                    <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="#FFFFFFFF">$cleanSig</Font>""")
+                    appendLine("""                </Text>""")
+                    appendLine("""            </PartText>""")
+                    appendLine("""        </Group>""")
+                } else {
+                    val sigY = if (spec.showDate) 60 else 80
+                    appendLine("""        <PartText x="115" y="$sigY" width="220" height="24" alpha="235">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="120" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="#FFE2E8F0">$cleanSig</Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
+                }
             }
 
             // 6. Date Line
