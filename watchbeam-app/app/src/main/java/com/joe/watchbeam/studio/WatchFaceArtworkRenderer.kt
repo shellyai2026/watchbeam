@@ -702,18 +702,43 @@ object WatchFaceArtworkRenderer {
             )
         }
 
-        // 5. Custom Text Signature
-        val cleanSig = spec.customSignature.trim().take(18)
-        if (cleanSig.isNotEmpty() && !spec.robotEnabled) {
-            val sigY = if (spec.showDate) 78f else 98f
-            val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFE2E8F0.toInt()
-                alpha = if (ambientMode) 100 else 210
-                textSize = 13f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
+        // 5. Custom Text Signature / Nameplate (up to 12 chars, works on BOTH Robot & Classic faces!)
+        val cleanSig = spec.customSignature.trim().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
+        if (cleanSig.isNotEmpty()) {
+            if (spec.robotEnabled) {
+                val pillRect = RectF(136f, 309f, 314f, 333f)
+                if (!ambientMode) {
+                    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.FILL
+                        color = 0xCC080D18.toInt()
+                    }
+                    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1.4f
+                        color = accent
+                    }
+                    canvas.drawRoundRect(pillRect, 12f, 12f, fillPaint)
+                    canvas.drawRoundRect(pillRect, 12f, 12f, strokePaint)
+                }
+                val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    alpha = if (ambientMode) 145 else 255
+                    textSize = 15f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText(cleanSig, cx, 326f, sigPaint)
+            } else {
+                val sigY = if (spec.showDate) 77f else 97f
+                val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFE2E8F0.toInt()
+                    alpha = if (ambientMode) 120 else 235
+                    textSize = 15f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText(cleanSig, cx, sigY, sigPaint)
             }
-            canvas.drawText(cleanSig, cx, sigY, sigPaint)
         }
 
         // 6. Date line

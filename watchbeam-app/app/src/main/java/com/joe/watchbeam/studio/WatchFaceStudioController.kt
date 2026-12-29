@@ -6,10 +6,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleCoroutineScope
@@ -39,6 +44,8 @@ import java.io.FileOutputStream
 /**
  * Controls the Robot & Watch Face Builder (`Build` tab):
  *  - Pinned live circular Galaxy Watch8 preview (30 FPS animated Robot + Interactive & AOD)
+ *  - Visual Watch Face Gallery for 1-tap loading of saved/loaded/built watch face APKs
+ *  - Draggable 12-character custom text stamp + Small/Medium/Large sizing
  *  - Visual thumbnail picker for every individual Robot component (Left Arm, Right Arm,
  *    Head, Eyes, Head Top, Body, Chest Core, Back Gear, Legs, Armor Finish, Glow & Animation)
  *  - 60 FPS Preview & WFF v2 validation before exporting/beaming to Watch8
@@ -55,6 +62,12 @@ class WatchFaceStudioController(
     private val onBeamBuiltApk: (apkFile: File, displayName: String, packageName: String, versionName: String, isWatchFace: Boolean) -> Unit
 ) {
 
+    private enum class BuildMode(val label: String) {
+        LOAD_APK("Edit APK"),
+        ROBOTS("Robots"),
+        CUSTOM("Custom")
+    }
+
     private enum class BuilderCategory(val label: String, val heading: String) {
         LEFT_ARM("L-Arm", "Left Arm · Tap any arm to equip"),
         RIGHT_ARM("R-Arm", "Right Arm · Pick independently from Left Arm"),
@@ -65,23 +78,37 @@ class WatchFaceStudioController(
         CHEST_CORE("Core", "Chest Core & Emblem · Tap to equip"),
         BACK_GEAR("Back", "Back & Shoulder Gear · Wings, Guns & Halo"),
         LEGS("Legs", "Legs & Mobility · Bipedal, Jets, Treads & More"),
-        STYLE("Style", "Armor Finish, Glow Color & 60 FPS Animation"),
-        WATCH("Watch", "Clock, Backgrounds, Telemetry & APK Editor")
+        STYLE("Style", "Armor Finish, Glow Color & 60 FPS Animation")
     }
+
+    private data class GalleryFaceItem(
+        val file: File?,
+        val displayName: String,
+        val packageName: String,
+        val thumb: Bitmap?,
+        val isBundledSolar: Boolean
+    )
 
     private val draftStore = WatchFaceDraftStore(context)
     private val signingKeyManager = AdbKeyManager(File(context.filesDir, "watchface_signing_key"))
+    private val watchFaceLibraryDir: File get() = File(context.filesDir, "watchface_library").apply { mkdirs() }
     private var currentSpec = WatchFaceSpec.ROBOT_PRESETS.first().second.copy(versionCode = 1)
+    private var activeBuildMode = BuildMode.LOAD_APK
     private var activeCategory = BuilderCategory.LEFT_ARM
     private var suppressUiSync = false
+    private var suppressModeTabSync = false
     private var isBuilding = false
 
     // Direct Loaded APK Editor state
     private var loadedProject: WffApkEditor.LoadedApkProject? = null
     private var selectedDrawableEntry: String? = null
     private val replacedDrawables = LinkedHashMap<String, ByteArray>()
+    private var editCustomTextStamp = WffApkEditor.CustomTextStamp(text = "")
+    private var suppressEditTextSync = false
+    private var suppressInstallCopySync = false
 
     fun setup() {
+        setupBuildModeTabs()
         populateBuilderCategoryBar()
         populateRobotChips()
         populateTemplateChips()
@@ -94,10 +121,12 @@ class WatchFaceStudioController(
         populateTimeColorChips()
         populateDateFormatChips()
         populateComplicationChips()
+        populateEditCustomTextChips()
         bindControls()
         renderSavedDrafts()
         applySpecToUi(currentSpec)
-        selectCategory(BuilderCategory.LEFT_ARM)
+        selectBuildMode(BuildMode.LOAD_APK)
+        refreshWatchFaceGallery()
     }
 
     fun onPhotoPicked(uri: Uri) {
@@ -136,14 +165,270 @@ class WatchFaceStudioController(
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         FileOutputStream(copy).use { output -> input.copyTo(output) }
                     } ?: error("Could not read selected APK.")
-                    WffApkEditor.loadApk(context, copy, fileName.removeSuffix(".apk"))
+                    val proj = WffApkEditor.loadApk(context, copy, fileName.removeSuffix(".apk"))
+                    if (proj.isWatchFaceFormat) {
+                        val savedCopy = saveApkToLibrary(copy, proj.originalDisplayName)
+                        if (savedCopy != null) {
+                            proj.copy(sourceApkFile = savedCopy)
+                        } else {
+                            proj
+                        }
+                    } else {
+                        proj
+                    }
                 }
             }.onSuccess { project ->
                 openLoadedApkProject(project)
+                refreshWatchFaceGallery()
             }.onFailure { err ->
                 showStatus("Could not load APK: ${err.message}", isError = true)
                 Toast.makeText(context, "Could not load APK: ${err.message}", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    private fun loadApkFileIntoEditor(apkFile: File, fallbackName: String) {
+        scope.launch {
+            showStatus("Loading '$fallbackName'...", isError = false)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    WffApkEditor.loadApk(context, apkFile, fallbackName)
+                }
+            }.onSuccess { project ->
+                openLoadedApkProject(project)
+                refreshWatchFaceGallery()
+            }.onFailure { err ->
+                showStatus("Could not load APK: ${err.message}", isError = true)
+                Toast.makeText(context, "Could not load APK: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun saveApkToLibrary(sourceApk: File, displayName: String): File? {
+        return runCatching {
+            val safeBase = WatchFaceSpec.sanitizeId(displayName).ifBlank { "watchface" }
+            val dest = File(watchFaceLibraryDir, "${safeBase}.apk")
+            if (sourceApk.canonicalPath != dest.canonicalPath) {
+                sourceApk.copyTo(dest, overwrite = true)
+            }
+            dest
+        }.getOrNull()
+    }
+
+    private fun extractCircularThumb(apkFile: File, drawableEntries: List<String>, sizePx: Int = 128): Bitmap? {
+        val bestEntry = drawableEntries.firstOrNull {
+            val leaf = it.substringAfterLast('/').lowercase()
+            leaf == "preview.png" || leaf == "preview.webp" || leaf == "preview.jpg"
+        } ?: drawableEntries.firstOrNull {
+            it.substringAfterLast('/').contains("preview", ignoreCase = true)
+        } ?: drawableEntries.firstOrNull {
+            val leaf = it.substringAfterLast('/').lowercase()
+            leaf.contains("bg") || leaf.contains("dial") || leaf.contains("background")
+        } ?: drawableEntries.firstOrNull()
+
+        val bytes = bestEntry?.let { WffApkEditor.readEntryBytes(apkFile, it) } ?: return null
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val scaled = centerCropAndScale(decoded, sizePx, sizePx)
+        decoded.recycle()
+
+        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val radius = sizePx / 2f
+        canvas.drawCircle(radius, radius, radius - 2f, maskPaint)
+        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(scaled, 0f, 0f, maskPaint)
+        scaled.recycle()
+
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = 0xFF334155.toInt()
+        }
+        canvas.drawCircle(radius, radius, radius - 2f, ringPaint)
+        return out
+    }
+
+    private fun refreshWatchFaceGallery() {
+        scope.launch {
+            val items = withContext(Dispatchers.IO) {
+                val results = mutableListOf<GalleryFaceItem>()
+                val seenKeys = mutableSetOf<String>()
+
+                val candidateFiles = buildList {
+                    watchFaceLibraryDir.listFiles()
+                        ?.filter { it.isFile && it.name.endsWith(".apk", ignoreCase = true) }
+                        ?.sortedByDescending { it.lastModified() }
+                        ?.let { addAll(it) }
+                    File(context.cacheDir, "studio_builds").listFiles()
+                        ?.filter {
+                            it.isFile && it.name.endsWith(".apk", ignoreCase = true) &&
+                                !it.name.equals("preview_test.apk", ignoreCase = true)
+                        }
+                        ?.sortedByDescending { it.lastModified() }
+                        ?.let { addAll(it) }
+                }
+
+                for (file in candidateFiles) {
+                    val proj = runCatching {
+                        WffApkEditor.loadApk(context, file, file.nameWithoutExtension)
+                    }.getOrNull() ?: continue
+                    if (!proj.isWatchFaceFormat) continue
+                    val dedupKey = "${proj.originalPackageName.lowercase()}|${proj.originalDisplayName.lowercase()}"
+                    if (!seenKeys.add(dedupKey)) continue
+                    val thumb = extractCircularThumb(file, proj.drawableEntries)
+                    results.add(
+                        GalleryFaceItem(
+                            file = file,
+                            displayName = proj.originalDisplayName,
+                            packageName = proj.originalPackageName,
+                            thumb = thumb,
+                            isBundledSolar = false
+                        )
+                    )
+                    if (results.size >= 16) break
+                }
+
+                // Always include bundled Solar Digital as a 1-tap starter card if not already in library
+                val solarKey = "com.joe.watchface.solardigital|solar digital"
+                if (seenKeys.none { it.startsWith("com.joe.watchface.solardigital|") } && solarKey !in seenKeys) {
+                    val solarThumb = runCatching {
+                        val tmpDir = File(context.cacheDir, "studio_edit_src").apply { mkdirs() }
+                        val tmpSolar = File(tmpDir, "SolarDigital-Watch8-v1.0.1.apk")
+                        if (!tmpSolar.exists()) {
+                            context.assets.open("SolarDigital-Watch8-v1.0.1.apk").use { input ->
+                                FileOutputStream(tmpSolar).use { output -> input.copyTo(output) }
+                            }
+                        }
+                        val proj = WffApkEditor.loadApk(context, tmpSolar, "Solar Digital")
+                        extractCircularThumb(tmpSolar, proj.drawableEntries)
+                    }.getOrNull()
+                    results.add(
+                        GalleryFaceItem(
+                            file = null,
+                            displayName = "Solar Digital",
+                            packageName = "com.joe.watchface.solardigital",
+                            thumb = solarThumb,
+                            isBundledSolar = true
+                        )
+                    )
+                }
+                results
+            }
+
+            renderWatchFaceGallery(items)
+        }
+    }
+
+    private fun renderWatchFaceGallery(items: List<GalleryFaceItem>) {
+        val container = b.layoutWatchFaceGallery
+        container.removeAllViews()
+        b.layoutWatchFaceGallerySection.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        if (items.isEmpty()) return
+
+        val dp = context.resources.displayMetrics.density
+        val activeFile = loadedProject?.sourceApkFile?.absolutePath
+        val activePkg = loadedProject?.originalPackageName
+
+        items.forEach { item ->
+            val isSelected = if (item.file != null) {
+                item.file.absolutePath == activeFile
+            } else {
+                item.isBundledSolar && activePkg == "com.joe.watchface.solardigital" &&
+                    loadedProject?.sourceApkFile?.name == "SolarDigital-Watch8-v1.0.1.apk"
+            }
+
+            val card = MaterialCardView(context).apply {
+                radius = 14f * dp
+                strokeWidth = ((if (isSelected) 2.5f else 1f) * dp).toInt()
+                strokeColor = ContextCompat.getColor(
+                    context,
+                    if (isSelected) R.color.accent_primary else R.color.border_subtle
+                )
+                setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (isSelected) R.color.bg_surface else R.color.log_bg
+                    )
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    (82 * dp).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = (8 * dp).toInt()
+                }
+                setOnClickListener {
+                    if (item.isBundledSolar || item.file == null) {
+                        loadBundledSolarDigitalToEdit()
+                    } else {
+                        loadApkFileIntoEditor(item.file, item.displayName)
+                    }
+                }
+                if (!item.isBundledSolar && item.file != null) {
+                    setOnLongClickListener {
+                        AlertDialog.Builder(context)
+                            .setTitle("Remove from Gallery?")
+                            .setMessage("Remove '${item.displayName}' from WatchBeam's gallery? (Your Downloads folder copy will NOT be deleted.)")
+                            .setPositiveButton("Remove") { _, _ ->
+                                item.file.delete()
+                                if (loadedProject?.sourceApkFile?.absolutePath == item.file.absolutePath) {
+                                    loadedProject = null
+                                    b.watchFacePreview.clearLoadedApkPreview()
+                                    b.watchFacePreview.setBlankCanvas(true)
+                                    b.tvBuilderSummary.text = "No Watch Face Loaded"
+                                    b.layoutLoadedApkEditor.visibility = View.GONE
+                                    b.layoutBuildQuickShortcuts.visibility = View.VISIBLE
+                                    setBuildButtonsEnabled(true)
+                                }
+                                refreshWatchFaceGallery()
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                        true
+                    }
+                }
+            }
+
+            val inner = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                val p = (6 * dp).toInt()
+                setPadding(p, p, p, p)
+            }
+
+            val iv = ImageView(context).apply {
+                if (item.thumb != null) {
+                    setImageBitmap(item.thumb)
+                } else {
+                    setImageResource(android.R.drawable.ic_menu_recent_history)
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = LinearLayout.LayoutParams((60 * dp).toInt(), (60 * dp).toInt())
+                contentDescription = item.displayName
+            }
+
+            val tv = TextView(context).apply {
+                text = item.displayName
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 10.5f
+                setTextColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (isSelected) R.color.accent_primary else R.color.text_primary
+                    )
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (4 * dp).toInt() }
+            }
+
+            inner.addView(iv)
+            inner.addView(tv)
+            card.addView(inner)
+            container.addView(card)
         }
     }
 
@@ -181,6 +466,7 @@ class WatchFaceStudioController(
                 b.ivEditDrawablePreview.setImageBitmap(previewBmp)
                 val leaf = entryPath.substringAfterLast('/')
                 b.tvEditDrawableInfo.text = "$leaf · REPLACED (${previewBmp.width}×${previewBmp.height}, ${pngBytes.size / 1024} KB)"
+                refreshLoadedApkPinnedPreview(project)
                 showStatus("Replaced $leaf — tap 'Rebuild & Beam Edited APK' to apply!", isError = false)
             }.onFailure { err ->
                 showStatus("Could not replace image: ${err.message}", isError = true)
@@ -199,10 +485,26 @@ class WatchFaceStudioController(
             "Loaded: ${project.originalDisplayName} ($kindTag · ${project.drawableEntries.size} images · v${project.originalVersionCode})"
         b.etEditApkName.setText(project.originalDisplayName)
         b.etEditApkPackage.setText(project.originalPackageName)
+        suppressInstallCopySync = true
+        try {
+            b.switchEditInstallAsCopy.isChecked = false
+        } finally {
+            suppressInstallCopySync = false
+        }
+        updateInstallCopyHint(project, installAsCopy = false)
+
         b.etEditWatchFaceXml.setText(
             project.watchFaceXml ?: "<!-- Not a Watch Face Format APK. Install regular Wear OS apps directly from the Install tab! -->"
         )
         b.etEditWatchFaceXml.isEnabled = project.watchFaceXml != null
+        b.layoutAdvancedApkOptions.visibility = View.GONE
+        b.btnToggleAdvancedXml.visibility = View.VISIBLE
+        b.btnToggleAdvancedXml.text = "Show Advanced XML & Package ID ▾"
+        b.layoutEditCustomText.visibility = if (project.watchFaceXml != null) View.VISIBLE else View.GONE
+        b.layoutBuildQuickShortcuts.visibility = View.GONE
+        editCustomTextStamp = project.watchFaceXml?.let { WffApkEditor.extractCustomTextOverlay(it) }
+            ?: WffApkEditor.CustomTextStamp(text = "")
+        syncEditCustomTextUi()
         b.btnImportIntoVisualStudio.isEnabled = project.isWatchFaceFormat
         b.btnImportIntoVisualStudio.alpha = if (project.isWatchFaceFormat) 1.0f else 0.45f
 
@@ -218,10 +520,13 @@ class WatchFaceStudioController(
             b.chipGroupEditDrawables.addView(chip)
         }
 
-        // If this APK was created in WatchBeam Studio, automatically restore all visual controls too!
         if (!project.isWatchFaceFormat) {
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.watchFacePreview.setBlankCanvas(true)
+            b.tvBuilderSummary.text = "Not a Watch Face APK"
+            setBuildButtonsEnabled(true)
             showStatus(
-                "'${project.originalDisplayName}' is a regular Wear OS app (not a Watch Face). Install it directly from the Install tab instead of remixing!",
+                "'${project.originalDisplayName}' is a regular Wear OS app (not a Watch Face). Install it directly from the Install tab instead!",
                 isError = true
             )
             Toast.makeText(
@@ -229,11 +534,60 @@ class WatchFaceStudioController(
                 "This APK is an app, not a Watch Face — install it from the Install tab.",
                 Toast.LENGTH_LONG
             ).show()
-        } else if (project.embeddedStudioSpec != null) {
-            importLoadedProjectIntoVisualStudio(project, silent = true)
-            showStatus("Restored WatchBeam Studio design '${project.originalDisplayName}' + opened Direct Editor.", isError = false)
         } else {
-            showStatus("Loaded '${project.originalDisplayName}'. Edit below or tap 'Remix in Visual Studio'.", isError = false)
+            // Ensure we're on the Edit APK tab and show the loaded watch face + live 12-char text!
+            selectBuildMode(BuildMode.LOAD_APK)
+            b.tvBuilderSummary.text = project.originalDisplayName
+            b.watchFacePreview.setBlankCanvas(false)
+            refreshLoadedApkPinnedPreview(project)
+            setBuildButtonsEnabled(true)
+            if (project.embeddedStudioSpec != null) {
+                importLoadedProjectIntoVisualStudio(project, silent = true, keepLoadedPreview = true)
+            }
+            showStatus("Loaded '${project.originalDisplayName}' — type up to 12 chars & drag on preview!", isError = false)
+            b.scrollBuilderWorkbench.post {
+                val target = if (b.layoutEditCustomText.visibility == View.VISIBLE) b.layoutEditCustomText else b.layoutLoadedApkEditor
+                b.scrollBuilderWorkbench.smoothScrollTo(0, target.top.coerceAtLeast(0))
+            }
+        }
+    }
+
+    private fun updateInstallCopyHint(project: WffApkEditor.LoadedApkProject, installAsCopy: Boolean) {
+        if (installAsCopy) {
+            val hint = editCustomTextStamp.text.ifBlank { b.etEditApkName.text?.toString().orEmpty() }
+            val copyPkg = WffApkEditor.makeCopyPackageName(project.originalPackageName, hint)
+            b.etEditApkPackage.setText(copyPkg)
+            b.tvEditInstallModeHint.text = "On: installs alongside original as $copyPkg"
+        } else {
+            b.etEditApkPackage.setText(project.originalPackageName)
+            b.tvEditInstallModeHint.text = "Off: updates this watch face in-place (${project.originalPackageName})"
+        }
+    }
+
+    private fun refreshLoadedApkPinnedPreview(project: WffApkEditor.LoadedApkProject) {
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                val bestEntry = project.drawableEntries.firstOrNull {
+                    val leaf = it.substringAfterLast('/').lowercase()
+                    leaf == "preview.png" || leaf == "preview.webp" || leaf == "preview.jpg"
+                } ?: project.drawableEntries.firstOrNull {
+                    it.substringAfterLast('/').contains("preview", ignoreCase = true)
+                } ?: project.drawableEntries.firstOrNull {
+                    val leaf = it.substringAfterLast('/').lowercase()
+                    leaf.contains("bg") || leaf.contains("dial") || leaf.contains("background")
+                } ?: project.drawableEntries.maxByOrNull { entry ->
+                    replacedDrawables[entry]?.size
+                        ?: WffApkEditor.readEntryBytes(project.sourceApkFile, entry)?.size
+                        ?: 0
+                }
+                val bytes = bestEntry?.let { entry ->
+                    replacedDrawables[entry] ?: WffApkEditor.readEntryBytes(project.sourceApkFile, entry)
+                }
+                bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            }
+            if (loadedProject?.sourceApkFile == project.sourceApkFile && bmp != null) {
+                b.watchFacePreview.setLoadedApkPreview(bmp, editCustomTextStamp)
+            }
         }
     }
 
@@ -259,14 +613,24 @@ class WatchFaceStudioController(
         }
     }
 
-    private fun importLoadedProjectIntoVisualStudio(project: WffApkEditor.LoadedApkProject, silent: Boolean = false) {
+    private fun importLoadedProjectIntoVisualStudio(
+        project: WffApkEditor.LoadedApkProject,
+        silent: Boolean = false,
+        keepLoadedPreview: Boolean = false
+    ) {
         scope.launch {
             val imported = withContext(Dispatchers.IO) {
                 val photosDir = File(context.filesDir, "studio_photos")
                 WffApkEditor.inferStudioSpec(project, photosDir)
             }
+            if (!keepLoadedPreview) {
+                b.watchFacePreview.clearLoadedApkPreview()
+            }
             currentSpec = imported
             applySpecToUi(imported)
+            if (keepLoadedPreview) {
+                b.tvBuilderSummary.text = "${project.originalDisplayName} (Loaded APK)"
+            }
             if (!silent) {
                 showStatus("Imported '${project.originalDisplayName}' into Visual Studio preview above!", isError = false)
                 Toast.makeText(context, "Loaded into Visual Studio preview above!", Toast.LENGTH_SHORT).show()
@@ -288,6 +652,7 @@ class WatchFaceStudioController(
                 }
             }.onSuccess { project ->
                 openLoadedApkProject(project)
+                refreshWatchFaceGallery()
             }.onFailure { err ->
                 showStatus("Could not load Solar Digital: ${err.message}", isError = true)
             }
@@ -318,7 +683,7 @@ class WatchFaceStudioController(
                     val outDir = File(context.cacheDir, "studio_builds").apply { mkdirs() }
                     val safeName = "${WatchFaceSpec.sanitizeId(newName)}_edit_v$newVersion.apk"
                     val outApk = File(outDir, safeName)
-                    WffApkEditor.rebuildAndSign(
+                    val built = WffApkEditor.rebuildAndSign(
                         project = project,
                         newPackageName = newPkg,
                         newDisplayName = newName,
@@ -329,6 +694,10 @@ class WatchFaceStudioController(
                         workDir = File(outDir, "edit_work"),
                         outputSignedApk = outApk
                     )
+                    if (project.isWatchFaceFormat) {
+                        saveApkToLibrary(built, newName)
+                    }
+                    built
                 }
             }
 
@@ -336,6 +705,7 @@ class WatchFaceStudioController(
             setBuildButtonsEnabled(true)
 
             result.onSuccess { signedApk ->
+                refreshWatchFaceGallery()
                 val kb = (signedApk.length() / 1024L).coerceAtLeast(1L)
                 if (beamToWatch) {
                     showStatus("Rebuilt & signed edited APK ($kb KB) — beaming to Watch8...", isError = false)
@@ -399,9 +769,33 @@ class WatchFaceStudioController(
     private fun bindControls() {
         b.btnStudioLoadApk.setOnClickListener { onPickApkToEditRequested() }
         b.btnStudioEditSolar.setOnClickListener { loadBundledSolarDigitalToEdit() }
+        b.btnQuickOpenRobots.setOnClickListener { selectBuildMode(BuildMode.ROBOTS) }
+        b.btnQuickOpenCustom.setOnClickListener { selectBuildMode(BuildMode.CUSTOM) }
+        b.btnToggleAdvancedXml.setOnClickListener {
+            val showing = b.layoutAdvancedApkOptions.visibility == View.VISIBLE
+            b.layoutAdvancedApkOptions.visibility = if (showing) View.GONE else View.VISIBLE
+            b.btnToggleAdvancedXml.text = if (showing) {
+                "Show Advanced XML & Package ID ▾"
+            } else {
+                "Hide Advanced XML & Package ID ▴"
+            }
+        }
+        b.switchEditInstallAsCopy.setOnCheckedChangeListener { _, checked ->
+            if (suppressInstallCopySync) return@setOnCheckedChangeListener
+            val proj = loadedProject ?: return@setOnCheckedChangeListener
+            updateInstallCopyHint(proj, installAsCopy = checked)
+        }
+        b.watchFacePreview.onTextDragged = { xRatio, yRatio ->
+            editCustomTextStamp = editCustomTextStamp.copy(xRatio = xRatio, yRatio = yRatio)
+            syncCustomTextIntoEditedXml()
+            showStatus("Positioned text at (${(xRatio * 100).toInt()}%, ${(yRatio * 100).toInt()}%) — ready to beam!", isError = false)
+        }
         b.btnStudioPreviewLive.setOnClickListener { launchLivePreviewForLoadedApk() }
         b.btnImportIntoVisualStudio.setOnClickListener {
-            loadedProject?.let { importLoadedProjectIntoVisualStudio(it, silent = false) }
+            loadedProject?.let {
+                importLoadedProjectIntoVisualStudio(it, silent = false, keepLoadedPreview = false)
+                selectBuildMode(if (it.embeddedStudioSpec?.robotEnabled == true) BuildMode.ROBOTS else BuildMode.CUSTOM)
+            }
         }
         b.btnReplaceDrawableImage.setOnClickListener { onPickReplacementDrawableRequested() }
         b.btnRebuildAndBeamEdited.setOnClickListener { rebuildEditedApk(beamToWatch = true) }
@@ -410,8 +804,14 @@ class WatchFaceStudioController(
             loadedProject = null
             selectedDrawableEntry = null
             replacedDrawables.clear()
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.watchFacePreview.setBlankCanvas(true)
+            b.tvBuilderSummary.text = "No Watch Face Loaded"
             b.layoutLoadedApkEditor.visibility = View.GONE
-            showStatus("Closed loaded APK editor.", isError = false)
+            b.layoutBuildQuickShortcuts.visibility = View.VISIBLE
+            setBuildButtonsEnabled(true)
+            refreshWatchFaceGallery()
+            showStatus("Cleared watch face — tap a face in your gallery or open Robots.", isError = false)
         }
 
         b.switchStudioAodPreview.setOnCheckedChangeListener { _, isChecked ->
@@ -438,6 +838,9 @@ class WatchFaceStudioController(
         }
 
         b.btnStudioRandomRobot.setOnClickListener {
+            loadedProject = null
+            b.watchFacePreview.clearLoadedApkPreview()
+            b.layoutLoadedApkEditor.visibility = View.GONE
             val rnd = java.util.Random()
             val head = RobotHeadStyle.entries[rnd.nextInt(RobotHeadStyle.entries.size)]
             val eyes = RobotEyeStyle.entries[rnd.nextInt(RobotEyeStyle.entries.size)]
@@ -483,15 +886,48 @@ class WatchFaceStudioController(
                 name = name,
                 id = WatchFaceSpec.idFromName(name)
             )
-            b.tvBuilderSummary.text = name
+            if (loadedProject == null) {
+                b.tvBuilderSummary.text = name
+            }
             b.tvStudioPackageId.text = "Package: ${currentSpec.packageName} · v1.0.${currentSpec.versionCode}"
+        }
+
+        b.etEditCustomText.doAfterTextChanged { text ->
+            if (suppressEditTextSync) return@doAfterTextChanged
+            val value = text?.toString()?.trim().orEmpty().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
+            editCustomTextStamp = editCustomTextStamp.copy(text = value)
+            syncCustomTextIntoEditedXml()
+            loadedProject?.let { proj ->
+                if (b.switchEditInstallAsCopy.isChecked) {
+                    updateInstallCopyHint(proj, installAsCopy = true)
+                }
+            }
+        }
+
+        b.switchEditCustomTextPill.setOnCheckedChangeListener { _, checked ->
+            if (suppressEditTextSync) return@setOnCheckedChangeListener
+            editCustomTextStamp = editCustomTextStamp.copy(showPill = checked)
+            syncCustomTextIntoEditedXml()
         }
 
         b.etStudioSignature.doAfterTextChanged { text ->
             if (suppressUiSync) return@doAfterTextChanged
-            val sig = text?.toString()?.trim().orEmpty().take(18)
+            val sig = text?.toString()?.trim().orEmpty().take(WffApkEditor.MAX_CUSTOM_TEXT_LENGTH)
             currentSpec = currentSpec.copy(customSignature = sig)
-            refreshPreview()
+            if (loadedProject?.watchFaceXml != null) {
+                editCustomTextStamp = editCustomTextStamp.copy(text = sig)
+                suppressEditTextSync = true
+                try {
+                    if (b.etEditCustomText.text?.toString() != sig) {
+                        b.etEditCustomText.setText(sig)
+                    }
+                } finally {
+                    suppressEditTextSync = false
+                }
+                syncCustomTextIntoEditedXml()
+            } else {
+                refreshPreview()
+            }
         }
 
         b.chipGroupClockStyle.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -590,15 +1026,27 @@ class WatchFaceStudioController(
         }
 
         b.btnStudioTestInPreview.setOnClickListener {
-            testCurrentDesignInPreview()
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject?.watchFaceXml != null) launchLivePreviewForLoadedApk()
+            } else {
+                testCurrentDesignInPreview()
+            }
         }
 
         b.btnStudioBuildAndBeam.setOnClickListener {
-            compileCustomWatchFace(beamToWatch = true)
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject != null) rebuildEditedApk(beamToWatch = true)
+            } else {
+                compileCustomWatchFace(beamToWatch = true)
+            }
         }
 
         b.btnStudioSaveApk.setOnClickListener {
-            compileCustomWatchFace(beamToWatch = false)
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject != null) rebuildEditedApk(beamToWatch = false)
+            } else {
+                compileCustomWatchFace(beamToWatch = false)
+            }
         }
     }
 
@@ -686,6 +1134,7 @@ class WatchFaceStudioController(
                             ?: "WFF v2 validation failed."
                         error("WFF v2 validation failed: $firstErr")
                     }
+                    saveApkToLibrary(signedApk, buildSpec.name)
                     signedApk
                 }
             }
@@ -694,6 +1143,7 @@ class WatchFaceStudioController(
             setBuildButtonsEnabled(true)
 
             result.onSuccess { apkFile ->
+                refreshWatchFaceGallery()
                 val kb = (apkFile.length() / 1024L).coerceAtLeast(1L)
                 if (beamToWatch) {
                     showStatus("Built verified WFF v2 APK ($kb KB) — beaming to Watch8...", isError = false)
@@ -738,6 +1188,99 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun setupBuildModeTabs() {
+        b.tabBuildMode.removeAllTabs()
+        BuildMode.entries.forEach { mode ->
+            b.tabBuildMode.addTab(b.tabBuildMode.newTab().setText(mode.label).setTag(mode))
+        }
+        b.tabBuildMode.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab?) {
+                if (suppressModeTabSync) return
+                val mode = tab?.tag as? BuildMode ?: return
+                selectBuildMode(mode)
+            }
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+        })
+    }
+
+    private fun selectBuildMode(mode: BuildMode) {
+        activeBuildMode = mode
+        suppressModeTabSync = true
+        try {
+            val targetIdx = BuildMode.entries.indexOf(mode)
+            if (targetIdx >= 0 && b.tabBuildMode.selectedTabPosition != targetIdx) {
+                b.tabBuildMode.getTabAt(targetIdx)?.select()
+            }
+        } finally {
+            suppressModeTabSync = false
+        }
+
+        when (mode) {
+            BuildMode.LOAD_APK -> {
+                b.scrollRobotCategoryBar.visibility = View.GONE
+                b.btnStudioRandomRobot.visibility = View.GONE
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.GONE
+                b.panelLoadApkWorkspace.visibility = View.VISIBLE
+
+                val proj = loadedProject
+                if (proj != null && proj.isWatchFaceFormat) {
+                    b.layoutLoadedApkEditor.visibility = View.VISIBLE
+                    b.layoutBuildQuickShortcuts.visibility = View.GONE
+                    b.tvBuilderSummary.text = proj.originalDisplayName
+                    b.watchFacePreview.setBlankCanvas(false)
+                    refreshLoadedApkPinnedPreview(proj)
+                } else {
+                    b.layoutLoadedApkEditor.visibility = View.GONE
+                    b.layoutBuildQuickShortcuts.visibility = View.VISIBLE
+                    b.watchFacePreview.clearLoadedApkPreview()
+                    b.watchFacePreview.setBlankCanvas(true)
+                    b.tvBuilderSummary.text = "No Watch Face Loaded"
+                }
+            }
+            BuildMode.ROBOTS -> {
+                b.scrollRobotCategoryBar.visibility = View.VISIBLE
+                b.btnStudioRandomRobot.visibility = View.VISIBLE
+                b.panelLoadApkWorkspace.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.GONE
+                b.watchFacePreview.clearLoadedApkPreview()
+                b.watchFacePreview.setBlankCanvas(false)
+                if (!currentSpec.robotEnabled) {
+                    currentSpec = currentSpec.copy(robotEnabled = true)
+                    ensureRobotSwitchOn()
+                }
+                b.tvBuilderSummary.text = currentSpec.name
+                refreshPreview()
+                selectCategory(activeCategory)
+            }
+            BuildMode.CUSTOM -> {
+                b.scrollRobotCategoryBar.visibility = View.GONE
+                b.btnStudioRandomRobot.visibility = View.GONE
+                b.panelLoadApkWorkspace.visibility = View.GONE
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.VISIBLE
+                b.watchFacePreview.clearLoadedApkPreview()
+                b.watchFacePreview.setBlankCanvas(false)
+                if (currentSpec.robotEnabled) {
+                    currentSpec = currentSpec.copy(robotEnabled = false)
+                    suppressUiSync = true
+                    try {
+                        b.switchStudioRobotEnabled.isChecked = false
+                    } finally {
+                        suppressUiSync = false
+                    }
+                }
+                b.tvBuilderSummary.text = currentSpec.name
+                refreshPreview()
+            }
+        }
+        setBuildButtonsEnabled(!isBuilding)
+        b.scrollBuilderWorkbench.scrollTo(0, 0)
+    }
+
     private fun populateBuilderCategoryBar() {
         b.chipGroupBuilderCategory.removeAllViews()
         BuilderCategory.entries.forEach { cat ->
@@ -755,21 +1298,15 @@ class WatchFaceStudioController(
     private fun selectCategory(cat: BuilderCategory) {
         activeCategory = cat
         selectChipByTag(b.chipGroupBuilderCategory, cat)
+        if (activeBuildMode != BuildMode.ROBOTS) return
         when (cat) {
             BuilderCategory.STYLE -> {
                 b.panelRobotVisualPicker.visibility = View.GONE
                 b.panelRobotStyle.visibility = View.VISIBLE
-                b.panelWatchFaceSettings.visibility = View.GONE
-            }
-            BuilderCategory.WATCH -> {
-                b.panelRobotVisualPicker.visibility = View.GONE
-                b.panelRobotStyle.visibility = View.GONE
-                b.panelWatchFaceSettings.visibility = View.VISIBLE
             }
             else -> {
                 b.panelRobotVisualPicker.visibility = View.VISIBLE
                 b.panelRobotStyle.visibility = View.GONE
-                b.panelWatchFaceSettings.visibility = View.GONE
                 b.tvRobotCategoryTitle.text = cat.heading
                 when (cat) {
                     BuilderCategory.LEFT_ARM -> {
@@ -904,7 +1441,7 @@ class WatchFaceStudioController(
                     currentSpec = currentSpec.copy(robotEnabled = true, robotLegs = legs)
                 }
             }
-            BuilderCategory.STYLE, BuilderCategory.WATCH -> Unit
+            BuilderCategory.STYLE -> Unit
         }
     }
 
@@ -1271,7 +1808,7 @@ class WatchFaceStudioController(
         } finally {
             suppressUiSync = false
         }
-        if (activeCategory != BuilderCategory.STYLE && activeCategory != BuilderCategory.WATCH) {
+        if (activeBuildMode == BuildMode.ROBOTS && activeCategory != BuilderCategory.STYLE) {
             renderVisualPartGrid()
         }
         refreshPreview()
@@ -1293,9 +1830,11 @@ class WatchFaceStudioController(
     }
 
     private fun setBuildButtonsEnabled(enabled: Boolean) {
-        b.btnStudioBuildAndBeam.isEnabled = enabled
-        b.btnStudioSaveApk.isEnabled = enabled
-        b.btnStudioTestInPreview.isEnabled = enabled
+        val hasTarget = activeBuildMode != BuildMode.LOAD_APK || (loadedProject != null && loadedProject?.isWatchFaceFormat == true)
+        val topEnabled = enabled && hasTarget
+        b.btnStudioBuildAndBeam.isEnabled = topEnabled
+        b.btnStudioSaveApk.isEnabled = topEnabled
+        b.btnStudioTestInPreview.isEnabled = topEnabled
         b.btnRebuildAndBeamEdited.isEnabled = enabled
         b.btnSaveEditedApk.isEnabled = enabled
     }
@@ -1306,5 +1845,90 @@ class WatchFaceStudioController(
         b.tvStudioStatus.setTextColor(
             ContextCompat.getColor(context, if (isError) R.color.status_err else R.color.status_ok)
         )
+    }
+
+    private fun populateEditCustomTextChips() {
+        b.chipGroupEditTextSize.removeAllViews()
+        WffApkEditor.TextStampSize.entries.forEach { sz ->
+            val chip = Chip(context).apply {
+                text = sz.label
+                tag = sz
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressEditTextSync) return@setOnClickListener
+                    editCustomTextStamp = editCustomTextStamp.copy(size = sz)
+                    syncCustomTextIntoEditedXml()
+                }
+            }
+            b.chipGroupEditTextSize.addView(chip)
+        }
+
+        b.chipGroupEditTextPos.removeAllViews()
+        WffApkEditor.TextStampPosition.entries.forEach { pos ->
+            val chip = Chip(context).apply {
+                text = pos.label
+                tag = pos
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressEditTextSync) return@setOnClickListener
+                    editCustomTextStamp = editCustomTextStamp.copy(
+                        position = pos,
+                        xRatio = 0.50f,
+                        yRatio = pos.yRatio
+                    )
+                    syncCustomTextIntoEditedXml()
+                }
+            }
+            b.chipGroupEditTextPos.addView(chip)
+        }
+
+        val textColors = listOf(
+            "Gold" to "#F59E0B",
+            "White" to "#FFFFFF",
+            "Cyan" to "#38BDF8",
+            "Mint" to "#22C55E",
+            "Red" to "#EF4444",
+            "Black" to "#111827"
+        )
+        b.chipGroupEditTextColor.removeAllViews()
+        textColors.forEach { (label, hex) ->
+            val chip = Chip(context).apply {
+                text = label
+                tag = hex
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressEditTextSync) return@setOnClickListener
+                    editCustomTextStamp = editCustomTextStamp.copy(colorHex = hex)
+                    syncCustomTextIntoEditedXml()
+                }
+            }
+            b.chipGroupEditTextColor.addView(chip)
+        }
+        syncEditCustomTextUi()
+    }
+
+    private fun syncEditCustomTextUi() {
+        suppressEditTextSync = true
+        try {
+            b.etEditCustomText.setText(editCustomTextStamp.text)
+            selectChipByTag(b.chipGroupEditTextSize, editCustomTextStamp.size)
+            selectChipByTag(b.chipGroupEditTextPos, editCustomTextStamp.position)
+            selectChipByTag(b.chipGroupEditTextColor, editCustomTextStamp.colorHex.uppercase())
+            b.switchEditCustomTextPill.isChecked = editCustomTextStamp.showPill
+        } finally {
+            suppressEditTextSync = false
+        }
+    }
+
+    private fun syncCustomTextIntoEditedXml() {
+        val project = loadedProject ?: return
+        if (project.watchFaceXml == null) return
+        b.watchFacePreview.updateLoadedApkTextStamp(editCustomTextStamp)
+        val currentXml = b.etEditWatchFaceXml.text?.toString().orEmpty()
+        if (currentXml.isBlank()) return
+        val updated = WffApkEditor.upsertCustomTextOverlay(currentXml, editCustomTextStamp)
+        if (updated != currentXml) {
+            b.etEditWatchFaceXml.setText(updated)
+        }
     }
 }

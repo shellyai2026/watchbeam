@@ -11,8 +11,8 @@ android {
         applicationId = "com.joe.watchbeam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "2.5.0"
+        versionCode = 16
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

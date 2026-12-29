@@ -354,6 +354,84 @@ class WatchFaceStudioEndToEndTest {
         assertTrue(WffApkEditor.validateXmlWellFormed("<WatchFace><unclosed>").isFailure)
     }
 
+    @Test
+    fun customTextOverlayStampsClampsTo12CharsAndWorksOnRobotFaces() {
+        val solarApk = File("src/main/assets/SolarDigital-Watch8-v1.0.1.apk")
+        val project = WffApkEditor.loadApk(context = null, apkFile = solarApk, fallbackName = "Solar Digital")
+        val baseXml = requireNotNull(project.watchFaceXml)
+
+        // 1. Stamp "Gomesy61" onto Solar Digital watchface.xml
+        val stamped = WffApkEditor.upsertCustomTextOverlay(
+            baseXml,
+            WffApkEditor.CustomTextStamp(
+                text = "Gomesy61",
+                position = WffApkEditor.TextStampPosition.BOTTOM,
+                colorHex = "#38BDF8",
+                showPill = true
+            )
+        )
+        assertTrue(WffApkEditor.validateXmlWellFormed(stamped).isSuccess)
+        assertTrue(stamped.contains("Gomesy61"))
+        assertTrue(stamped.contains("watchbeam_custom_text"))
+
+        val extracted = WffApkEditor.extractCustomTextOverlay(stamped)
+        assertEquals("Gomesy61", extracted?.text)
+        assertEquals(WffApkEditor.TextStampPosition.BOTTOM, extracted?.position)
+        assertEquals("#38BDF8", extracted?.colorHex)
+        assertEquals(true, extracted?.showPill)
+
+        // 2. Idempotent update + 12-char clamp + XML escaping + custom drag coords + Large font size
+        val updated = WffApkEditor.upsertCustomTextOverlay(
+            stamped,
+            WffApkEditor.CustomTextStamp(
+                text = "Gomesy61&MoreChars",
+                position = WffApkEditor.TextStampPosition.TOP,
+                colorHex = "#FFFFFF",
+                showPill = false,
+                xRatio = 0.34f,
+                yRatio = 0.62f,
+                size = WffApkEditor.TextStampSize.LARGE
+            )
+        )
+        assertTrue(WffApkEditor.validateXmlWellFormed(updated).isSuccess)
+        assertEquals(1, Regex("watchbeam_custom_text").findAll(updated).count())
+        val updatedExtracted = WffApkEditor.extractCustomTextOverlay(updated)
+        assertEquals("Gomesy61&Mor", updatedExtracted?.text)
+        assertEquals(false, updatedExtracted?.showPill)
+        assertEquals(WffApkEditor.TextStampSize.LARGE, updatedExtracted?.size)
+        assertEquals(0.34f, updatedExtracted?.xRatio ?: 0f, 0.005f)
+        assertEquals(0.62f, updatedExtracted?.yRatio ?: 0f, 0.005f)
+        assertTrue(updated.contains("size=\"20\""))
+
+        // 2b. Verify copy package name generator produces valid unique Android package IDs
+        val copyPkg = WffApkEditor.makeCopyPackageName("com.joe.watchface.solardigital", "Gomesy61!")
+        assertTrue("Copy package must differ from original", copyPkg != "com.joe.watchface.solardigital")
+        assertTrue(
+            "Copy package must match Android package rules: $copyPkg",
+            Regex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$").matches(copyPkg)
+        )
+        assertTrue("Copy package should contain slug: $copyPkg", copyPkg.contains("gomesy61"))
+        val copyPkgSame = WffApkEditor.makeCopyPackageName("com.joe.watchface.copy", "")
+        assertTrue("Copy package must still differ if already named copy", copyPkgSame != "com.joe.watchface.copy")
+
+        // 3. Clearing text removes the overlay cleanly
+        val cleared = WffApkEditor.upsertCustomTextOverlay(
+            updated,
+            WffApkEditor.CustomTextStamp(text = "   ")
+        )
+        assertTrue(WffApkEditor.validateXmlWellFormed(cleared).isSuccess)
+        assertTrue(!cleared.contains("watchbeam_custom_text"))
+        assertEquals(null, WffApkEditor.extractCustomTextOverlay(cleared))
+
+        // 4. Robot watch faces now also render customSignature (up to 12 chars)
+        val robotXml = WffXmlGenerator.generate(
+            WatchFaceSpec.ROBOT_PRESETS.first().second.copy(customSignature = "Gomesy61")
+        )
+        assertTrue(WffApkEditor.validateXmlWellFormed(robotXml).isSuccess)
+        assertTrue(robotXml.contains("robot_custom_nameplate"))
+        assertTrue(robotXml.contains("Gomesy61"))
+    }
+
     private fun validateWithWffXsd11(xsdFile: File, xmlFile: File, label: String) {
         val (code, out) = runTool(
             "python3", "-c",
