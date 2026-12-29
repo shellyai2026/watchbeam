@@ -55,6 +55,12 @@ class WatchFaceStudioController(
     private val onBeamBuiltApk: (apkFile: File, displayName: String, packageName: String, versionName: String, isWatchFace: Boolean) -> Unit
 ) {
 
+    private enum class BuildMode(val label: String) {
+        LOAD_APK("Edit APK"),
+        ROBOTS("Robots"),
+        CUSTOM("Custom")
+    }
+
     private enum class BuilderCategory(val label: String, val heading: String) {
         LEFT_ARM("L-Arm", "Left Arm · Tap any arm to equip"),
         RIGHT_ARM("R-Arm", "Right Arm · Pick independently from Left Arm"),
@@ -65,15 +71,16 @@ class WatchFaceStudioController(
         CHEST_CORE("Core", "Chest Core & Emblem · Tap to equip"),
         BACK_GEAR("Back", "Back & Shoulder Gear · Wings, Guns & Halo"),
         LEGS("Legs", "Legs & Mobility · Bipedal, Jets, Treads & More"),
-        STYLE("Style", "Armor Finish, Glow Color & 60 FPS Animation"),
-        WATCH("Watch", "Clock, Backgrounds, Telemetry & APK Editor")
+        STYLE("Style", "Armor Finish, Glow Color & 60 FPS Animation")
     }
 
     private val draftStore = WatchFaceDraftStore(context)
     private val signingKeyManager = AdbKeyManager(File(context.filesDir, "watchface_signing_key"))
     private var currentSpec = WatchFaceSpec.ROBOT_PRESETS.first().second.copy(versionCode = 1)
+    private var activeBuildMode = BuildMode.LOAD_APK
     private var activeCategory = BuilderCategory.LEFT_ARM
     private var suppressUiSync = false
+    private var suppressModeTabSync = false
     private var isBuilding = false
 
     // Direct Loaded APK Editor state
@@ -84,6 +91,7 @@ class WatchFaceStudioController(
     private var suppressEditTextSync = false
 
     fun setup() {
+        setupBuildModeTabs()
         populateBuilderCategoryBar()
         populateRobotChips()
         populateTemplateChips()
@@ -100,7 +108,7 @@ class WatchFaceStudioController(
         bindControls()
         renderSavedDrafts()
         applySpecToUi(currentSpec)
-        selectCategory(BuilderCategory.LEFT_ARM)
+        selectBuildMode(BuildMode.LOAD_APK)
     }
 
     fun onPhotoPicked(uri: Uri) {
@@ -207,7 +215,11 @@ class WatchFaceStudioController(
             project.watchFaceXml ?: "<!-- Not a Watch Face Format APK. Install regular Wear OS apps directly from the Install tab! -->"
         )
         b.etEditWatchFaceXml.isEnabled = project.watchFaceXml != null
+        b.etEditWatchFaceXml.visibility = View.GONE
+        b.btnToggleAdvancedXml.visibility = if (project.watchFaceXml != null) View.VISIBLE else View.GONE
+        b.btnToggleAdvancedXml.text = "Show Advanced XML Source ▾"
         b.layoutEditCustomText.visibility = if (project.watchFaceXml != null) View.VISIBLE else View.GONE
+        b.layoutBuildQuickShortcuts.visibility = View.GONE
         editCustomTextStamp = project.watchFaceXml?.let { WffApkEditor.extractCustomTextOverlay(it) }
             ?: WffApkEditor.CustomTextStamp(text = "")
         syncEditCustomTextUi()
@@ -228,9 +240,11 @@ class WatchFaceStudioController(
 
         if (!project.isWatchFaceFormat) {
             b.watchFacePreview.clearLoadedApkPreview()
-            b.tvBuilderSummary.text = currentSpec.name
+            b.watchFacePreview.setBlankCanvas(true)
+            b.tvBuilderSummary.text = "Not a Watch Face APK"
+            setBuildButtonsEnabled(true)
             showStatus(
-                "'${project.originalDisplayName}' is a regular Wear OS app (not a Watch Face). Install it directly from the Install tab instead of remixing!",
+                "'${project.originalDisplayName}' is a regular Wear OS app (not a Watch Face). Install it directly from the Install tab instead!",
                 isError = true
             )
             Toast.makeText(
@@ -239,16 +253,18 @@ class WatchFaceStudioController(
                 Toast.LENGTH_LONG
             ).show()
         } else {
-            // Immediately show the loaded watch face APK + live 12-char text in the pinned Watch8 preview!
-            b.tvBuilderSummary.text = "${project.originalDisplayName} (Loaded APK)"
+            // Ensure we're on the Edit APK tab and show the loaded watch face + live 12-char text!
+            selectBuildMode(BuildMode.LOAD_APK)
+            b.tvBuilderSummary.text = project.originalDisplayName
+            b.watchFacePreview.setBlankCanvas(false)
             refreshLoadedApkPinnedPreview(project)
+            setBuildButtonsEnabled(true)
             if (project.embeddedStudioSpec != null) {
                 importLoadedProjectIntoVisualStudio(project, silent = true, keepLoadedPreview = true)
-                showStatus("Loaded '${project.originalDisplayName}' in preview above. Type custom text below!", isError = false)
+                showStatus("Loaded '${project.originalDisplayName}' — type up to 12 chars below!", isError = false)
             } else {
-                showStatus("Loaded '${project.originalDisplayName}' in preview above. Type up to 12 chars below!", isError = false)
+                showStatus("Loaded '${project.originalDisplayName}' — type up to 12 chars below!", isError = false)
             }
-            // Scroll workbench straight to the Write Text box below the pinned watch preview
             b.scrollBuilderWorkbench.post {
                 val target = if (b.layoutEditCustomText.visibility == View.VISIBLE) b.layoutEditCustomText else b.layoutLoadedApkEditor
                 b.scrollBuilderWorkbench.smoothScrollTo(0, target.top.coerceAtLeast(0))
@@ -455,9 +471,19 @@ class WatchFaceStudioController(
     private fun bindControls() {
         b.btnStudioLoadApk.setOnClickListener { onPickApkToEditRequested() }
         b.btnStudioEditSolar.setOnClickListener { loadBundledSolarDigitalToEdit() }
+        b.btnQuickOpenRobots.setOnClickListener { selectBuildMode(BuildMode.ROBOTS) }
+        b.btnQuickOpenCustom.setOnClickListener { selectBuildMode(BuildMode.CUSTOM) }
+        b.btnToggleAdvancedXml.setOnClickListener {
+            val showing = b.etEditWatchFaceXml.visibility == View.VISIBLE
+            b.etEditWatchFaceXml.visibility = if (showing) View.GONE else View.VISIBLE
+            b.btnToggleAdvancedXml.text = if (showing) "Show Advanced XML Source ▾" else "Hide Advanced XML Source ▴"
+        }
         b.btnStudioPreviewLive.setOnClickListener { launchLivePreviewForLoadedApk() }
         b.btnImportIntoVisualStudio.setOnClickListener {
-            loadedProject?.let { importLoadedProjectIntoVisualStudio(it, silent = false) }
+            loadedProject?.let {
+                importLoadedProjectIntoVisualStudio(it, silent = false, keepLoadedPreview = false)
+                selectBuildMode(if (it.embeddedStudioSpec?.robotEnabled == true) BuildMode.ROBOTS else BuildMode.CUSTOM)
+            }
         }
         b.btnReplaceDrawableImage.setOnClickListener { onPickReplacementDrawableRequested() }
         b.btnRebuildAndBeamEdited.setOnClickListener { rebuildEditedApk(beamToWatch = true) }
@@ -467,9 +493,12 @@ class WatchFaceStudioController(
             selectedDrawableEntry = null
             replacedDrawables.clear()
             b.watchFacePreview.clearLoadedApkPreview()
-            b.tvBuilderSummary.text = currentSpec.name
+            b.watchFacePreview.setBlankCanvas(true)
+            b.tvBuilderSummary.text = "No Watch Face Loaded"
             b.layoutLoadedApkEditor.visibility = View.GONE
-            showStatus("Closed loaded APK editor — back to Visual Builder.", isError = false)
+            b.layoutBuildQuickShortcuts.visibility = View.VISIBLE
+            setBuildButtonsEnabled(true)
+            showStatus("Cleared watch face — load an APK or open Robots.", isError = false)
         }
 
         b.switchStudioAodPreview.setOnCheckedChangeListener { _, isChecked ->
@@ -679,24 +708,24 @@ class WatchFaceStudioController(
         }
 
         b.btnStudioTestInPreview.setOnClickListener {
-            if (loadedProject?.watchFaceXml != null) {
-                launchLivePreviewForLoadedApk()
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject?.watchFaceXml != null) launchLivePreviewForLoadedApk()
             } else {
                 testCurrentDesignInPreview()
             }
         }
 
         b.btnStudioBuildAndBeam.setOnClickListener {
-            if (loadedProject != null) {
-                rebuildEditedApk(beamToWatch = true)
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject != null) rebuildEditedApk(beamToWatch = true)
             } else {
                 compileCustomWatchFace(beamToWatch = true)
             }
         }
 
         b.btnStudioSaveApk.setOnClickListener {
-            if (loadedProject != null) {
-                rebuildEditedApk(beamToWatch = false)
+            if (activeBuildMode == BuildMode.LOAD_APK) {
+                if (loadedProject != null) rebuildEditedApk(beamToWatch = false)
             } else {
                 compileCustomWatchFace(beamToWatch = false)
             }
@@ -839,6 +868,99 @@ class WatchFaceStudioController(
         }
     }
 
+    private fun setupBuildModeTabs() {
+        b.tabBuildMode.removeAllTabs()
+        BuildMode.entries.forEach { mode ->
+            b.tabBuildMode.addTab(b.tabBuildMode.newTab().setText(mode.label).setTag(mode))
+        }
+        b.tabBuildMode.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab?) {
+                if (suppressModeTabSync) return
+                val mode = tab?.tag as? BuildMode ?: return
+                selectBuildMode(mode)
+            }
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+        })
+    }
+
+    private fun selectBuildMode(mode: BuildMode) {
+        activeBuildMode = mode
+        suppressModeTabSync = true
+        try {
+            val targetIdx = BuildMode.entries.indexOf(mode)
+            if (targetIdx >= 0 && b.tabBuildMode.selectedTabPosition != targetIdx) {
+                b.tabBuildMode.getTabAt(targetIdx)?.select()
+            }
+        } finally {
+            suppressModeTabSync = false
+        }
+
+        when (mode) {
+            BuildMode.LOAD_APK -> {
+                b.scrollRobotCategoryBar.visibility = View.GONE
+                b.btnStudioRandomRobot.visibility = View.GONE
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.GONE
+                b.panelLoadApkWorkspace.visibility = View.VISIBLE
+
+                val proj = loadedProject
+                if (proj != null && proj.isWatchFaceFormat) {
+                    b.layoutLoadedApkEditor.visibility = View.VISIBLE
+                    b.layoutBuildQuickShortcuts.visibility = View.GONE
+                    b.tvBuilderSummary.text = proj.originalDisplayName
+                    b.watchFacePreview.setBlankCanvas(false)
+                    refreshLoadedApkPinnedPreview(proj)
+                } else {
+                    b.layoutLoadedApkEditor.visibility = View.GONE
+                    b.layoutBuildQuickShortcuts.visibility = View.VISIBLE
+                    b.watchFacePreview.clearLoadedApkPreview()
+                    b.watchFacePreview.setBlankCanvas(true)
+                    b.tvBuilderSummary.text = "No Watch Face Loaded"
+                }
+            }
+            BuildMode.ROBOTS -> {
+                b.scrollRobotCategoryBar.visibility = View.VISIBLE
+                b.btnStudioRandomRobot.visibility = View.VISIBLE
+                b.panelLoadApkWorkspace.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.GONE
+                b.watchFacePreview.clearLoadedApkPreview()
+                b.watchFacePreview.setBlankCanvas(false)
+                if (!currentSpec.robotEnabled) {
+                    currentSpec = currentSpec.copy(robotEnabled = true)
+                    ensureRobotSwitchOn()
+                }
+                b.tvBuilderSummary.text = currentSpec.name
+                refreshPreview()
+                selectCategory(activeCategory)
+            }
+            BuildMode.CUSTOM -> {
+                b.scrollRobotCategoryBar.visibility = View.GONE
+                b.btnStudioRandomRobot.visibility = View.GONE
+                b.panelLoadApkWorkspace.visibility = View.GONE
+                b.panelRobotVisualPicker.visibility = View.GONE
+                b.panelRobotStyle.visibility = View.GONE
+                b.panelWatchFaceSettings.visibility = View.VISIBLE
+                b.watchFacePreview.clearLoadedApkPreview()
+                b.watchFacePreview.setBlankCanvas(false)
+                if (currentSpec.robotEnabled) {
+                    currentSpec = currentSpec.copy(robotEnabled = false)
+                    suppressUiSync = true
+                    try {
+                        b.switchStudioRobotEnabled.isChecked = false
+                    } finally {
+                        suppressUiSync = false
+                    }
+                }
+                b.tvBuilderSummary.text = currentSpec.name
+                refreshPreview()
+            }
+        }
+        setBuildButtonsEnabled(!isBuilding)
+        b.scrollBuilderWorkbench.scrollTo(0, 0)
+    }
+
     private fun populateBuilderCategoryBar() {
         b.chipGroupBuilderCategory.removeAllViews()
         BuilderCategory.entries.forEach { cat ->
@@ -856,21 +978,15 @@ class WatchFaceStudioController(
     private fun selectCategory(cat: BuilderCategory) {
         activeCategory = cat
         selectChipByTag(b.chipGroupBuilderCategory, cat)
+        if (activeBuildMode != BuildMode.ROBOTS) return
         when (cat) {
             BuilderCategory.STYLE -> {
                 b.panelRobotVisualPicker.visibility = View.GONE
                 b.panelRobotStyle.visibility = View.VISIBLE
-                b.panelWatchFaceSettings.visibility = View.GONE
-            }
-            BuilderCategory.WATCH -> {
-                b.panelRobotVisualPicker.visibility = View.GONE
-                b.panelRobotStyle.visibility = View.GONE
-                b.panelWatchFaceSettings.visibility = View.VISIBLE
             }
             else -> {
                 b.panelRobotVisualPicker.visibility = View.VISIBLE
                 b.panelRobotStyle.visibility = View.GONE
-                b.panelWatchFaceSettings.visibility = View.GONE
                 b.tvRobotCategoryTitle.text = cat.heading
                 when (cat) {
                     BuilderCategory.LEFT_ARM -> {
@@ -1005,7 +1121,7 @@ class WatchFaceStudioController(
                     currentSpec = currentSpec.copy(robotEnabled = true, robotLegs = legs)
                 }
             }
-            BuilderCategory.STYLE, BuilderCategory.WATCH -> Unit
+            BuilderCategory.STYLE -> Unit
         }
     }
 
@@ -1372,7 +1488,7 @@ class WatchFaceStudioController(
         } finally {
             suppressUiSync = false
         }
-        if (activeCategory != BuilderCategory.STYLE && activeCategory != BuilderCategory.WATCH) {
+        if (activeBuildMode == BuildMode.ROBOTS && activeCategory != BuilderCategory.STYLE) {
             renderVisualPartGrid()
         }
         refreshPreview()
@@ -1394,9 +1510,11 @@ class WatchFaceStudioController(
     }
 
     private fun setBuildButtonsEnabled(enabled: Boolean) {
-        b.btnStudioBuildAndBeam.isEnabled = enabled
-        b.btnStudioSaveApk.isEnabled = enabled
-        b.btnStudioTestInPreview.isEnabled = enabled
+        val hasTarget = activeBuildMode != BuildMode.LOAD_APK || (loadedProject != null && loadedProject?.isWatchFaceFormat == true)
+        val topEnabled = enabled && hasTarget
+        b.btnStudioBuildAndBeam.isEnabled = topEnabled
+        b.btnStudioSaveApk.isEnabled = topEnabled
+        b.btnStudioTestInPreview.isEnabled = topEnabled
         b.btnRebuildAndBeamEdited.isEnabled = enabled
         b.btnSaveEditedApk.isEnabled = enabled
     }

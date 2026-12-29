@@ -28,6 +28,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
     private var cachedRobot: RobotArtworkRenderer.RobotBitmaps? = null
     private var loadedApkBitmap: Bitmap? = null
     private var loadedApkTextStamp: WffApkEditor.CustomTextStamp? = null
+    private var blankCanvas: Boolean = true
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -45,7 +46,7 @@ class WatchFacePreviewView @JvmOverloads constructor(
             if (isAttachedToWindow && visibility == VISIBLE) {
                 invalidate()
                 val delayMs = when {
-                    loadedApkBitmap != null -> 1000L
+                    blankCanvas || loadedApkBitmap != null -> 1000L
                     spec.robotEnabled && !ambientPreview -> 33L // smooth 30fps animated robot!
                     spec.clockStyle != ClockStyle.DIGITAL && spec.sweepSeconds && !ambientPreview -> 66L
                     else -> 1000L
@@ -55,7 +56,13 @@ class WatchFacePreviewView @JvmOverloads constructor(
         }
     }
 
+    fun setBlankCanvas(blank: Boolean) {
+        blankCanvas = blank
+        invalidate()
+    }
+
     fun setLoadedApkPreview(bitmap: Bitmap?, stamp: WffApkEditor.CustomTextStamp?) {
+        blankCanvas = false
         if (loadedApkBitmap !== bitmap) {
             loadedApkBitmap?.recycle()
             loadedApkBitmap = bitmap
@@ -192,6 +199,8 @@ class WatchFacePreviewView @JvmOverloads constructor(
         val apkBmp = loadedApkBitmap
         if (apkBmp != null && !apkBmp.isRecycled) {
             drawLoadedApkPreview(canvas, apkBmp, loadedApkTextStamp)
+        } else if (blankCanvas) {
+            drawBlankWatchCanvas(canvas)
         } else {
             val cal = Calendar.getInstance()
             val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -216,6 +225,40 @@ class WatchFacePreviewView @JvmOverloads constructor(
         // Galaxy Watch8 graphite metallic bezel ring
         canvas.drawCircle(cx, cy, drawDiameter / 2f + 4f, bezelPaint)
         canvas.drawCircle(cx, cy, drawDiameter / 2f + 9f, bezelHighlight)
+    }
+
+    private fun drawBlankWatchCanvas(canvas: Canvas) {
+        val clipPath = android.graphics.Path().apply {
+            addCircle(225f, 225f, 225f, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        canvas.drawColor(0xFF0A0F1A.toInt())
+
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = 0x4464748B
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 10f), 0f)
+        }
+        canvas.drawCircle(225f, 225f, 190f, ringPaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE2E8F0.toInt()
+            textSize = 24f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF94A3B8.toInt()
+            textSize = 18f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("Ready to Build", 225f, 206f, titlePaint)
+        canvas.drawText("Load an APK below", 225f, 240f, subPaint)
+        canvas.drawText("or tap Robots", 225f, 266f, subPaint)
+        canvas.restore()
     }
 
     private fun drawLoadedApkPreview(
