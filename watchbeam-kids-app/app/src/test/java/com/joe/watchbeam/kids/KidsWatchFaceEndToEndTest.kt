@@ -113,7 +113,9 @@ class KidsWatchFaceEndToEndTest {
                     KidsPlacedSticker(12L, KidsStickerKind.SKATEBOARD, 0.30f, 0.68f, KidsStickerSize.MEDIUM, KidsStickerMotion.ZOOM_ACROSS),
                     KidsPlacedSticker(13L, KidsStickerKind.CYBER_WOLF, 0.28f, 0.32f, KidsStickerSize.SMALL, KidsStickerMotion.PULSE)
                 )
-            )
+            ),
+            KidsWatchFaceSpec.blankCanvas(light = false),
+            KidsWatchFaceSpec.blankCanvas(light = true).copy(customName = "Gomesy61")
         )
 
         val sdkBuildTools = File("/opt/android-sdk/build-tools/35.0.0")

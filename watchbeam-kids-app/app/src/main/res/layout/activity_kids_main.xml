@@ -33,7 +33,7 @@
             android:background="@color/kids_bg_card"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:text="v1.1.0"
+            android:text="v1.2.0"
             android:textColor="@color/kids_accent_sky"
             android:textSize="10.5sp"
             android:textStyle="bold" />
@@ -115,18 +115,40 @@
                     android:textColor="@color/kids_text_secondary"
                     android:textSize="11sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnKidsSurprise"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Surprise Me!"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/kids_accent_gold"
-                    app:iconTint="@color/kids_on_accent"
-                    android:textColor="@color/kids_on_accent" />
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnKidsSurprise"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="4dp"
+                        android:text="Surprise!"
+                        android:textColor="@color/kids_on_accent"
+                        android:textSize="11.5sp"
+                        app:backgroundTint="@color/kids_accent_gold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnKidsNewBlank"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="4dp"
+                        android:text="New Blank"
+                        android:textColor="@color/kids_accent_sky"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnKidsBeamWatch"

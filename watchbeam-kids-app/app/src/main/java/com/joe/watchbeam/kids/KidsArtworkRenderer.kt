@@ -84,6 +84,8 @@ object KidsArtworkRenderer {
                     drawSunnyPark(canvas)
                 }
             }
+            KidsBackdrop.BLANK_BLACK -> canvas.drawColor(Color.BLACK)
+            KidsBackdrop.BLANK_WHITE -> canvas.drawColor(0xFFF8FAFC.toInt())
             KidsBackdrop.SUNNY_PARK -> drawSunnyPark(canvas)
             KidsBackdrop.RACE_TRACK -> drawRaceTrack(canvas)
             KidsBackdrop.TRAIN_VALLEY -> drawTrainValley(canvas)

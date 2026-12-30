@@ -548,6 +548,13 @@ class KidsMainActivity : AppCompatActivity() {
             showStatus("Ta-da! Created '${fresh.name}' — tap any sticker to move it!", isError = false)
         }
 
+        b.btnKidsNewBlank.setOnClickListener {
+            val blank = KidsWatchFaceSpec.blankCanvas(light = false)
+            updateSpec(blank, pushUndo = true, selectedUid = null)
+            renderScenesGrid()
+            showStatus("Started a new blank canvas! Drop stickers below or pick Blank White in Scenes (Undo anytime).", isError = false)
+        }
+
         b.btnKidsUndo.setOnClickListener {
             if (undoStack.isNotEmpty()) {
                 spec = undoStack.removeLast()

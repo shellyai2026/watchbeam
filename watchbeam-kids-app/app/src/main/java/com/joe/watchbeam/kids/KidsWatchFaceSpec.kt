@@ -135,6 +135,8 @@ enum class KidsStickerKind(
 }
 
 enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: Boolean) {
+    BLANK_BLACK("Blank Black", "#38BDF8", false),
+    BLANK_WHITE("Blank White", "#2563EB", true),
     SUNNY_PARK("Sunny Park", "#16A34A", true),
     RACE_TRACK("Race Track", "#EF4444", false),
     TRAIN_VALLEY("Train Valley", "#F59E0B", true),
@@ -229,6 +231,23 @@ data class KidsWatchFaceSpec(
         }
 
         fun idFromName(name: String): String = sanitizeId(name.ifBlank { "kidsface" })
+
+        fun blankCanvas(light: Boolean = false): KidsWatchFaceSpec {
+            val suffix = (System.currentTimeMillis() % 10000L).toInt()
+            return KidsWatchFaceSpec(
+                id = idFromName("blank$suffix"),
+                name = "My Blank Watch",
+                backdrop = if (light) KidsBackdrop.BLANK_WHITE else KidsBackdrop.BLANK_BLACK,
+                clockStyle = KidsClockStyle.BIG_DIGITAL,
+                timeColorHex = if (light) "#111827" else "#FFFFFF",
+                showDate = true,
+                showBattery = true,
+                showSteps = true,
+                customName = "",
+                nameColorHex = if (light) "#111827" else "#38BDF8",
+                stickers = emptyList()
+            )
+        }
 
         fun starterScene(): KidsWatchFaceSpec = KidsWatchFaceSpec(
             id = "train_adventure",
