@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kids_bg_canvas">#0E162B</color>
+    <color name="kids_bg_surface">#172342</color>
+    <color name="kids_bg_card">#203059</color>
+    <color name="kids_border">#334A82</color>
+    <color name="kids_accent_gold">#FBBF24</color>
+    <color name="kids_accent_sky">#38BDF8</color>
+    <color name="kids_accent_pink">#FB7185</color>
+    <color name="kids_accent_mint">#34D399</color>
+    <color name="kids_accent_purple">#A78BFA</color>
+    <color name="kids_text_primary">#FFFFFF</color>
+    <color name="kids_text_secondary">#CBD5E1</color>
+    <color name="kids_on_accent">#091224</color>
+    <color name="kids_status_ok">#34D399</color>
+    <color name="kids_status_warn">#FBBF24</color>
+    <color name="kids_status_err">#FB7185</color>
+</resources>

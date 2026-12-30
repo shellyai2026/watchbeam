@@ -1,0 +1,279 @@
+package com.joe.watchbeam.kids
+
+import java.util.Locale
+
+/**
+ * Generates 100% official Wear OS 5/6 Watch Face Format (WFF v2 XSD 1.1) `watchface.xml`
+ * for any [KidsWatchFaceSpec]. Every placed sticker maps to one of the 6 pre-indexed
+ * template drawable slots (`part_head`, `part_body`, `part_arm_left`, `part_arm_right`,
+ * `part_legs`, `part_fx`) with genuine smooth 60 FPS `<Transform>` animations!
+ */
+object KidsWffXmlGenerator {
+
+    val STICKER_SLOT_RESOURCES = listOf(
+        "part_head",
+        "part_body",
+        "part_arm_left",
+        "part_arm_right",
+        "part_legs",
+        "part_fx"
+    )
+
+    fun generate(spec: KidsWatchFaceSpec): String {
+        val timeArgb = toArgb(spec.timeColorHex, "#FFFFFFFF")
+        val accentArgb = toArgb(spec.backdrop.accentHex, "#FF38BDF8")
+        val subArgb = if (spec.backdrop.isLight) "#FF1E293B" else "#FFE2E8F0"
+        val shadowArgb = if (spec.backdrop.isLight) "#55FFFFFF" else "#88000000"
+
+        return buildString {
+            appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
+            appendLine("""<WatchFace width="450" height="450" clipShape="CIRCLE">""")
+            appendLine("""    <Metadata key="CLOCK_TYPE" value="${if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) "DIGITAL" else "ANALOG"}" />""")
+            appendLine("""    <Metadata key="PREVIEW_TIME" value="10:10:00" />""")
+            appendLine()
+            appendLine("""    <Scene backgroundColor="#FF000000">""")
+
+            // 1. Illustrated Scene / Photo Background
+            appendLine("""        <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
+            appendLine("""            <Variant mode="AMBIENT" target="alpha" value="40" />""")
+            appendLine("""            <Image resource="custom_bg" />""")
+            appendLine("""        </PartImage>""")
+
+            // 2. Dial Numbers / Ring Overlay (for Analog / Fun Arms / Hybrid)
+            if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL) {
+                appendLine("""        <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="140" />""")
+                appendLine("""            <Image resource="dial_overlay" />""")
+                appendLine("""        </PartImage>""")
+            }
+
+            // 3. Automated Animated Stickers (up to 6 independent WFF v2 animated layers!)
+            spec.stickers.take(KidsWatchFaceSpec.MAX_STICKERS).forEachIndexed { idx, sticker ->
+                val resName = STICKER_SLOT_RESOURCES[idx]
+                appendAnimatedSticker(this, idx, resName, sticker)
+            }
+
+            // 4. Date Badge (top)
+            if (spec.showDate) {
+                val dateY = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 50 else 86
+                appendLine("""        <PartText x="110" y="$dateY" width="230" height="28" alpha="245">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
+                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                appendLine("""                <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="$subArgb">""")
+                appendLine("""                    <Template>%s %s %s""")
+                appendLine("""                        <Parameter expression="[DAY_OF_WEEK_S]" />""")
+                appendLine("""                        <Parameter expression="[DAY]" />""")
+                appendLine("""                        <Parameter expression="[MONTH_S]" />""")
+                appendLine("""                    </Template>""")
+                appendLine("""                </Font>""")
+                appendLine("""            </Text>""")
+                appendLine("""        </PartText>""")
+            }
+
+            // 5. Clock Layer (Big Digital / Kids Analog / Cartoon Arms / Hybrid)
+            when (spec.clockStyle) {
+                KidsClockStyle.BIG_DIGITAL -> appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = 86, fontSize = 72)
+                KidsClockStyle.HYBRID -> {
+                    appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = 122, fontSize = 46)
+                    appendAnalogHands(this)
+                }
+                KidsClockStyle.KIDS_ANALOG, KidsClockStyle.FUN_ARMS -> {
+                    appendAnalogHands(this)
+                }
+            }
+
+            // 6. Kid Telemetry Badges (Steps + Battery)
+            if (spec.showSteps) {
+                val stepsX = if (spec.showBattery) 72 else 145
+                appendLine("""        <PartText x="$stepsX" y="348" width="145" height="26" alpha="245">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$subArgb">""")
+                appendLine("""                    <Template>%s STEPS""")
+                appendLine("""                        <Parameter expression="[STEP_COUNT]" />""")
+                appendLine("""                    </Template>""")
+                appendLine("""                </Font>""")
+                appendLine("""            </Text>""")
+                appendLine("""        </PartText>""")
+            }
+
+            if (spec.showBattery) {
+                val batX = if (spec.showSteps) 233 else 152
+                appendLine("""        <PartText x="$batX" y="348" width="145" height="26" alpha="245">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$accentArgb">""")
+                appendLine("""                    <Template>BAT %s%%""")
+                appendLine("""                        <Parameter expression="[BATTERY_PERCENT]" />""")
+                appendLine("""                    </Template>""")
+                appendLine("""                </Font>""")
+                appendLine("""            </Text>""")
+                appendLine("""        </PartText>""")
+            }
+
+            // 7. Borderless Custom Kid Name Stamp (up to 12 chars, draggable anywhere!)
+            val cleanName = escapeXml(spec.customName.trim().take(KidsWatchFaceSpec.MAX_NAME_LENGTH))
+            if (cleanName.isNotEmpty()) {
+                val boxW = spec.nameSize.boxW
+                val boxH = spec.nameSize.boxH
+                val minX = 12
+                val maxX = (450 - boxW - minX).coerceAtLeast(minX)
+                val minY = 14
+                val maxY = (450 - boxH - minY).coerceAtLeast(minY)
+                val tx = ((450f * spec.nameXRatio.coerceIn(0.18f, 0.82f)) - boxW / 2f).toInt().coerceIn(minX, maxX)
+                val ty = ((450f * spec.nameYRatio.coerceIn(0.10f, 0.90f)) - boxH / 2f).toInt().coerceIn(minY, maxY)
+                val nameArgb = toArgb(spec.nameColorHex, "#FF111827")
+
+                appendLine("""        <PartText x="$tx" y="$ty" width="$boxW" height="$boxH" alpha="255">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="160" />""")
+                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                appendLine("""                <Font family="SYNC_TO_DEVICE" size="${spec.nameSize.fontSize}" weight="BOLD" color="$nameArgb">$cleanName</Font>""")
+                appendLine("""            </Text>""")
+                appendLine("""        </PartText>""")
+            }
+
+            appendLine("""    </Scene>""")
+            appendLine("""</WatchFace>""")
+        }
+    }
+
+    private fun appendAnimatedSticker(
+        sb: StringBuilder,
+        idx: Int,
+        resName: String,
+        sticker: KidsPlacedSticker
+    ) {
+        val sz = sticker.size.px
+        val cx = (450f * sticker.xRatio.coerceIn(0.12f, 0.88f)).toInt()
+        val cy = (450f * sticker.yRatio.coerceIn(0.12f, 0.88f)).toInt()
+        val x = (cx - sz / 2).coerceIn(4, 450 - sz - 4)
+        val y = (cy - sz / 2).coerceIn(4, 450 - sz - 4)
+        val phaseOffset = idx * 1.15
+
+        when (sticker.motion) {
+            KidsStickerMotion.ORBIT_RIM -> {
+                // Smooth 60-second circular track around the watch edge!
+                val startAngle = ((idx * 60) % 360)
+                val orbitY = 24
+                val orbitX = (225 - sz / 2).coerceIn(4, 450 - sz - 4)
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="85" />""")
+                sb.appendLine("""            <Transform target="angle" value="$startAngle + ([SECOND_MILLISECOND] * 0.006)" />""")
+                sb.appendLine("""            <PartImage x="$orbitX" y="$orbitY" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.BOUNCE -> {
+                val ph = String.format(Locale.US, "%.2f", phaseOffset)
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="y" value="$y - abs(sin(([SECOND_MILLISECOND] * 0.006283) + $ph)) * 16" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.WIGGLE -> {
+                val ph = String.format(Locale.US, "%.2f", phaseOffset)
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="angle" value="sin(([SECOND_MILLISECOND] * 0.012566) + $ph) * 14" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.ZOOM_ACROSS -> {
+                val ph = String.format(Locale.US, "%.2f", phaseOffset)
+                val travel = minOf(x - 16, 450 - (x + sz) - 16).coerceIn(28, 110)
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="x" value="$x + sin(([SECOND_MILLISECOND] * 0.002094) + $ph) * $travel" />""")
+                sb.appendLine("""            <Transform target="y" value="$y - abs(sin(([SECOND_MILLISECOND] * 0.012566) + $ph)) * 5" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.SPIN -> {
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="angle" value="[SECOND_MILLISECOND] * 0.036" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.WRIST_TILT -> {
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="x" value="$x + clamp([ACCELEROMETER_ANGLE_X], -35, 35) * 0.8" />""")
+                sb.appendLine("""            <Transform target="y" value="$y + clamp([ACCELEROMETER_ANGLE_Y], -35, 35) * 0.8" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
+            KidsStickerMotion.STILL -> {
+                sb.appendLine("""        <PartImage x="$x" y="$y" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Image resource="$resName" />""")
+                sb.appendLine("""        </PartImage>""")
+            }
+        }
+    }
+
+    private fun appendDigitalClock(
+        sb: StringBuilder,
+        use24h: Boolean,
+        timeArgb: String,
+        shadowArgb: String,
+        y: Int,
+        fontSize: Int
+    ) {
+        val fmt = if (use24h) "HH:mm" else "hh:mm"
+        val hourFmt = if (use24h) "24" else "12"
+        val h = (fontSize * 1.25f).toInt()
+        // Subtle offset shadow for crisp readability over colourful kids scenes
+        sb.appendLine("""        <DigitalClock x="42" y="${y + 2}" width="370" height="$h" alpha="160">""")
+        sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="0" />""")
+        sb.appendLine("""            <TimeText x="0" y="0" width="370" height="$h" format="$fmt" hourFormat="$hourFmt" align="CENTER">""")
+        sb.appendLine("""                <Font family="SYNC_TO_DEVICE" size="$fontSize" weight="BOLD" color="$shadowArgb" />""")
+        sb.appendLine("""            </TimeText>""")
+        sb.appendLine("""        </DigitalClock>""")
+        sb.appendLine("""        <DigitalClock x="40" y="$y" width="370" height="$h" alpha="255">""")
+        sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="220" />""")
+        sb.appendLine("""            <TimeText x="0" y="0" width="370" height="$h" format="$fmt" hourFormat="$hourFmt" align="CENTER">""")
+        sb.appendLine("""                <Font family="SYNC_TO_DEVICE" size="$fontSize" weight="BOLD" color="$timeArgb" />""")
+        sb.appendLine("""            </TimeText>""")
+        sb.appendLine("""        </DigitalClock>""")
+    }
+
+    private fun appendAnalogHands(sb: StringBuilder) {
+        sb.appendLine("""        <AnalogClock x="0" y="0" width="450" height="450" alpha="255">""")
+        sb.appendLine("""            <HourHand resource="hand_hour" x="200" y="65" width="50" height="190" pivotX="0.5" pivotY="0.842" />""")
+        sb.appendLine("""            <MinuteHand resource="hand_minute" x="200" y="30" width="50" height="225" pivotX="0.5" pivotY="0.867" />""")
+        sb.appendLine("""            <SecondHand resource="hand_second" x="210" y="25" width="30" height="235" pivotX="0.5" pivotY="0.851">""")
+        sb.appendLine("""                <Variant mode="AMBIENT" target="alpha" value="0" />""")
+        sb.appendLine("""                <Sweep frequency="15" />""")
+        sb.appendLine("""            </SecondHand>""")
+        sb.appendLine("""        </AnalogClock>""")
+    }
+
+    private fun toArgb(hex: String, fallback: String): String {
+        val clean = hex.trim().removePrefix("#")
+        return when (clean.length) {
+            6 -> "#FF${clean.uppercase(Locale.US)}"
+            8 -> "#${clean.uppercase(Locale.US)}"
+            else -> fallback
+        }
+    }
+
+    private fun escapeXml(input: String): String =
+        input.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
+}

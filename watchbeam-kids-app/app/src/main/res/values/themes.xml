@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WatchBeamKids" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/kids_accent_sky</item>
+        <item name="colorOnPrimary">@color/kids_on_accent</item>
+        <item name="colorSecondary">@color/kids_accent_gold</item>
+        <item name="colorOnSecondary">@color/kids_on_accent</item>
+        <item name="colorSurface">@color/kids_bg_surface</item>
+        <item name="colorOnSurface">@color/kids_text_primary</item>
+        <item name="android:colorBackground">@color/kids_bg_canvas</item>
+        <item name="android:statusBarColor">@color/kids_bg_canvas</item>
+        <item name="android:navigationBarColor">@color/kids_bg_surface</item>
+    </style>
+</resources>

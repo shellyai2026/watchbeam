@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WatchBeam Kids</string>
+    <string name="kids_setup_guide">1. Connect your Galaxy Watch8 to the same Wi-Fi as this phone.\n2. On the watch, open Settings → Developer options → Wireless debugging (ON).\n3. First time only: tap Pair new device on the watch, enter the Pairing Port and 6-digit code below, then tap Pair.\n4. Enter the main IP &amp; Connect Port shown on Wireless debugging and tap Connect!</string>
+</resources>
