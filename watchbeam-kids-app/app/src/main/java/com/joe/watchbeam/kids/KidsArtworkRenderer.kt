@@ -88,12 +88,190 @@ object KidsArtworkRenderer {
             KidsBackdrop.RACE_TRACK -> drawRaceTrack(canvas)
             KidsBackdrop.TRAIN_VALLEY -> drawTrainValley(canvas)
             KidsBackdrop.OUTER_SPACE -> drawOuterSpace(canvas)
+            KidsBackdrop.NEON_CYBER -> drawNeonCyber(canvas)
+            KidsBackdrop.GAMER_RGB -> drawGamerRgb(canvas)
+            KidsBackdrop.SKATE_GRAFFITI -> drawSkateGraffiti(canvas)
+            KidsBackdrop.SUNSET_SURF -> drawSunsetSurf(canvas)
+            KidsBackdrop.AURORA_PEAKS -> drawAuroraPeaks(canvas)
+            KidsBackdrop.STADIUM_LIGHTS -> drawStadiumLights(canvas)
+            KidsBackdrop.CARBON_SPEED -> drawCarbonSpeed(canvas)
             KidsBackdrop.OCEAN_WAVES -> drawOceanWaves(canvas)
             KidsBackdrop.DINO_JUNGLE -> drawDinoJungle(canvas)
             KidsBackdrop.RAINBOW_SKY -> drawRainbowSky(canvas)
             KidsBackdrop.NIGHT_STARS -> drawNightStars(canvas)
             KidsBackdrop.CONSTRUCTION -> drawConstruction(canvas)
         }
+    }
+
+    private fun drawNeonCyber(c: Canvas) {
+        val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, 270f, 0xFF09051F.toInt(), 0xFF4C1D95.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 450f, 270f, sky)
+        // Retro synthwave striped neon sun
+        val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(225f, 110f, 225f, 265f, 0xFFFDE047.toInt(), 0xFFEC4899.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 195f, 76f, sun)
+        for (sy in 196..266 step 14) {
+            c.drawRect(140f, sy.toFloat(), 310f, sy + 5f, fill(0xFF2E1065.toInt()))
+        }
+        // Dark city skyline silhouettes with neon windows
+        val buildings = listOf(
+            RectF(18f, 175f, 64f, 275f), RectF(66f, 140f, 108f, 275f), RectF(110f, 190f, 148f, 275f),
+            RectF(302f, 185f, 344f, 275f), RectF(346f, 138f, 392f, 275f), RectF(394f, 172f, 434f, 275f)
+        )
+        buildings.forEach { b ->
+            c.drawRect(b, fill(0xFF090D1A.toInt()))
+            c.drawRect(b, stroke(0xFF38BDF8.toInt(), 2f))
+        }
+        // Neon perspective laser grid floor
+        c.drawRect(0f, 268f, 450f, 450f, fill(0xFF070416.toInt()))
+        c.drawLine(0f, 268f, 450f, 268f, stroke(0xFFEC4899.toInt(), 4f))
+        for (y in listOf(286f, 308f, 336f, 372f, 416f)) {
+            c.drawLine(0f, y, 450f, y, stroke(0xAA22D3EE.toInt(), 2f))
+        }
+        for (dx in -240..240 step 60) {
+            c.drawLine(225f + dx * 0.25f, 268f, 225f + dx * 1.4f, 450f, stroke(0xAAEC4899.toInt(), 2f))
+        }
+    }
+
+    private fun drawGamerRgb(c: Canvas) {
+        c.drawColor(0xFF060812.toInt())
+        // Dark tech hex / diamond grid
+        val gridP = stroke(0xFF1E293B.toInt(), 2f)
+        for (x in -450..900 step 36) {
+            c.drawLine(x.toFloat(), 0f, x + 450f, 450f, gridP)
+            c.drawLine(x.toFloat(), 450f, x + 450f, 0f, gridP)
+        }
+        // Glowing RGB outer rim (Cyan -> Purple -> Hot Pink -> Cyan)
+        val rgb = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 14f
+            shader = LinearGradient(0f, 0f, 450f, 450f, intArrayOf(0xFF22D3EE.toInt(), 0xFFA855F7.toInt(), 0xFFEC4899.toInt(), 0xFF22C55E.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 225f, 206f, rgb)
+        c.drawCircle(225f, 225f, 188f, stroke(0x5522D3EE, 2.5f))
+        // Subtle center spotlight
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 225f, 180f, 0x3322D3EE, 0x00000000, Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 225f, 180f, glow)
+    }
+
+    private fun drawSkateGraffiti(c: Canvas) {
+        c.drawColor(0xFF18181B.toInt())
+        // Subtle dark brick texture lines
+        val brick = stroke(0xFF27272A.toInt(), 2f)
+        for (y in 20..440 step 28) {
+            c.drawLine(0f, y.toFloat(), 450f, y.toFloat(), brick)
+        }
+        // Vibrant neon street-art spray bursts
+        val bursts = listOf(
+            Triple(95f, 130f, 0x88EC4899.toInt()),
+            Triple(355f, 145f, 0x8822D3EE.toInt()),
+            Triple(120f, 340f, 0x88FACC15.toInt()),
+            Triple(340f, 330f, 0x88A855F7.toInt())
+        )
+        bursts.forEach { (bx, by, col) ->
+            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(bx, by, 95f, col, 0x00000000, Shader.TileMode.CLAMP)
+            }
+            c.drawCircle(bx, by, 95f, sp)
+        }
+        // Street zigzag slashes
+        val zig = Path().apply { moveTo(30f, 290f); lineTo(95f, 260f); lineTo(125f, 295f); lineTo(190f, 265f) }
+        c.drawPath(zig, stroke(0xFFFACC15.toInt(), 6f))
+        val zig2 = Path().apply { moveTo(270f, 115f); lineTo(335f, 88f); lineTo(360f, 122f); lineTo(415f, 95f) }
+        c.drawPath(zig2, stroke(0xFF22D3EE.toInt(), 6f))
+    }
+
+    private fun drawSunsetSurf(c: Canvas) {
+        val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, 285f, intArrayOf(0xFF312E81.toInt(), 0xFFDB2777.toInt(), 0xFFF97316.toInt(), 0xFFFDE047.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 450f, 290f, sky)
+        // Big glowing sunset sun dipping over ocean
+        c.drawCircle(225f, 252f, 70f, fill(0xFFFEF08A.toInt()))
+        // Deep violet/indigo ocean with golden reflection stripes
+        val sea = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 275f, 0f, 450f, 0xFF4C1D95.toInt(), 0xFF0F172A.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 275f, 450f, 450f, sea)
+        for (i in 0..5) {
+            val w = 95f - i * 12f
+            val y = 290f + i * 20f
+            c.drawRoundRect(RectF(225f - w, y, 225f + w, y + 6f), 3f, 3f, fill(0xBBFDBA74.toInt()))
+        }
+        // Palm tree silhouettes on left & right edges
+        c.drawLine(36f, 420f, 78f, 220f, stroke(0xFF090D1A.toInt(), 14f))
+        c.drawLine(78f, 220f, 132f, 204f, stroke(0xFF090D1A.toInt(), 10f))
+        c.drawLine(78f, 220f, 120f, 248f, stroke(0xFF090D1A.toInt(), 10f))
+        c.drawLine(78f, 220f, 28f, 210f, stroke(0xFF090D1A.toInt(), 10f))
+        c.drawLine(414f, 420f, 372f, 232f, stroke(0xFF090D1A.toInt(), 14f))
+        c.drawLine(372f, 232f, 318f, 218f, stroke(0xFF090D1A.toInt(), 10f))
+        c.drawLine(372f, 232f, 330f, 258f, stroke(0xFF090D1A.toInt(), 10f))
+    }
+
+    private fun drawAuroraPeaks(c: Canvas) {
+        c.drawColor(0xFF020617.toInt())
+        // Shimmering emerald & violet Aurora Australis ribbons
+        val r1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 52f
+            shader = LinearGradient(0f, 90f, 450f, 240f, intArrayOf(0x0010B981, 0xBB34D399.toInt(), 0xAA22D3EE.toInt(), 0x99A855F7.toInt(), 0x00A855F7), null, Shader.TileMode.CLAMP)
+        }
+        val path1 = Path().apply { moveTo(0f, 195f); cubicTo(120f, 95f, 310f, 235f, 450f, 110f) }
+        c.drawPath(path1, r1)
+        val path2 = Path().apply { moveTo(0f, 240f); cubicTo(150f, 150f, 280f, 280f, 450f, 165f) }
+        c.drawPath(path2, r1)
+        // Stars
+        for ((sx, sy) in listOf(75f to 95f, 165f to 65f, 275f to 78f, 365f to 105f, 125f to 145f, 325f to 155f)) {
+            c.drawCircle(sx, sy, 2.5f, fill(Color.WHITE))
+        }
+        // Sharp dark mountain peaks
+        val m1 = Path().apply { moveTo(0f, 450f); lineTo(0f, 330f); lineTo(105f, 245f); lineTo(205f, 335f); lineTo(325f, 225f); lineTo(450f, 335f); lineTo(450f, 450f); close() }
+        c.drawPath(m1, fill(0xFF090D1A.toInt()))
+        c.drawPath(m1, stroke(0x5534D399, 2.5f))
+    }
+
+    private fun drawStadiumLights(c: Canvas) {
+        c.drawColor(0xFF052E16.toInt())
+        // Alternating mowed pitch stripes
+        for (y in 0..450 step 46) {
+            c.drawRect(0f, y.toFloat(), 450f, y + 23f, fill(0xFF14532D.toInt()))
+        }
+        // Crisp white stadium pitch markings
+        c.drawLine(0f, 225f, 450f, 225f, stroke(0xAAFFFFFF.toInt(), 4f))
+        c.drawCircle(225f, 225f, 68f, stroke(0xAAFFFFFF.toInt(), 4f))
+        c.drawCircle(225f, 225f, 6f, fill(0xCCFFFFFF.toInt()))
+        c.drawRect(130f, 20f, 320f, 92f, stroke(0x88FFFFFF.toInt(), 3.5f))
+        c.drawRect(130f, 358f, 320f, 430f, stroke(0x88FFFFFF.toInt(), 3.5f))
+        // Floodlight corner beams
+        val beamL = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(50f, 50f, 240f, 0x55FEF08A, 0x00000000, Shader.TileMode.CLAMP)
+        }
+        val beamR = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(400f, 50f, 240f, 0x55FEF08A, 0x00000000, Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(50f, 50f, 240f, beamL)
+        c.drawCircle(400f, 50f, 240f, beamR)
+    }
+
+    private fun drawCarbonSpeed(c: Canvas) {
+        c.drawColor(0xFF0A0C10.toInt())
+        // Sleek woven carbon fiber pattern
+        val cell = 16
+        for (y in 0 until 450 step cell) {
+            for (x in 0 until 450 step cell) {
+                val odd = ((x / cell) + (y / cell)) % 2 == 0
+                c.drawRect(x.toFloat(), y.toFloat(), (x + cell - 2).toFloat(), (y + cell - 2).toFloat(), fill(if (odd) 0xFF181C24.toInt() else 0xFF11141B.toInt()))
+            }
+        }
+        // Motorsport tachometer arc (Cyan -> Yellow -> Redline!)
+        c.drawArc(RectF(26f, 26f, 424f, 424f), 140f, 150f, false, stroke(0xFF22D3EE.toInt(), 10f))
+        c.drawArc(RectF(26f, 26f, 424f, 424f), 290f, 55f, false, stroke(0xFFFACC15.toInt(), 10f))
+        c.drawArc(RectF(26f, 26f, 424f, 424f), 345f, 55f, false, stroke(0xFFEF4444.toInt(), 12f))
+        c.drawCircle(225f, 225f, 186f, stroke(0x44FFFFFF, 2f))
     }
 
     private fun drawSunnyPark(c: Canvas) {
@@ -425,6 +603,34 @@ object KidsArtworkRenderer {
             KidsStickerKind.RETRO_ROBOT -> drawCartoonRobot(c, 0xFF14B8A6.toInt(), 0xFFFB7185.toInt(), jetpack = false)
             KidsStickerKind.MINI_BOT -> drawCartoonRobot(c, 0xFFA855F7.toInt(), 0xFF34D399.toInt(), jetpack = true)
 
+            KidsStickerKind.GAME_CONTROLLER -> drawGameController(c)
+            KidsStickerKind.VR_HEADSET -> drawVrHeadset(c)
+            KidsStickerKind.ENERGY_SWORD -> drawEnergySword(c)
+            KidsStickerKind.HEADPHONES -> drawHeadphones(c)
+            KidsStickerKind.CYBER_SKULL -> drawCyberSkull(c)
+            KidsStickerKind.ESPORTS_TROPHY -> drawEsportsTrophy(c)
+
+            KidsStickerKind.SKATEBOARD -> drawSkateboard(c)
+            KidsStickerKind.BMX_BIKE -> drawBmxBike(c)
+            KidsStickerKind.SURFBOARD -> drawSurfboard(c)
+            KidsStickerKind.BASKETBALL -> drawBasketball(c)
+            KidsStickerKind.FOOTY_BALL -> drawFootyBall(c)
+            KidsStickerKind.SNEAKER -> drawSneaker(c)
+
+            KidsStickerKind.SUPERCAR -> drawSupercar(c)
+            KidsStickerKind.JDM_DRIFT -> drawJdmDrift(c)
+            KidsStickerKind.DIRT_BIKE -> drawDirtBike(c)
+            KidsStickerKind.CYBER_MOTO -> drawCyberMoto(c)
+            KidsStickerKind.DRONE_FPV -> drawDroneFpv(c)
+            KidsStickerKind.STEALTH_JET -> drawStealthJet(c)
+
+            KidsStickerKind.CYBER_WOLF -> drawCyberWolf(c)
+            KidsStickerKind.SAMURAI_MASK -> drawSamuraiMask(c)
+            KidsStickerKind.MECHA_WING -> drawMechaWing(c)
+            KidsStickerKind.LIGHTNING_BOLT -> drawLightningBolt(c)
+            KidsStickerKind.MUSIC_EQ -> drawMusicEq(c)
+            KidsStickerKind.GALAXY_PORTAL -> drawGalaxyPortal(c)
+
             KidsStickerKind.T_REX -> drawTRex(c)
             KidsStickerKind.BRONTOSAURUS -> drawBrontosaurus(c)
             KidsStickerKind.TRICERATOPS -> drawTriceratops(c)
@@ -446,6 +652,360 @@ object KidsArtworkRenderer {
             KidsStickerKind.PIRATE_SHIP -> drawPirateShip(c)
             KidsStickerKind.SOCCER_BALL -> drawSoccerBall(c)
         }
+    }
+
+    // ==================== 24 TEEN ANIMATED COMPONENTS (14+) ====================
+
+    private fun drawGameController(c: Canvas) {
+        // Grips
+        c.drawOval(RectF(20f, 68f, 68f, 142f), fill(0xFF1E293B.toInt())); c.drawOval(RectF(20f, 68f, 68f, 142f), stroke(0xFF22D3EE.toInt(), 4f))
+        c.drawOval(RectF(112f, 68f, 160f, 142f), fill(0xFF1E293B.toInt())); c.drawOval(RectF(112f, 68f, 160f, 142f), stroke(0xFFEC4899.toInt(), 4f))
+        // Center body
+        c.drawRoundRect(RectF(36f, 54f, 144f, 114f), 22f, 22f, fill(0xFF0F172A.toInt()))
+        c.drawRoundRect(RectF(36f, 54f, 144f, 114f), 22f, 22f, stroke(0xFF38BDF8.toInt(), 4f))
+        // D-pad
+        c.drawRect(52f, 76f, 74f, 86f, fill(0xFF38BDF8.toInt()))
+        c.drawRect(58f, 70f, 68f, 92f, fill(0xFF38BDF8.toInt()))
+        // RGB Face Buttons
+        c.drawCircle(118f, 72f, 6f, fill(0xFF22C55E.toInt()))
+        c.drawCircle(130f, 82f, 6f, fill(0xFFEF4444.toInt()))
+        c.drawCircle(118f, 92f, 6f, fill(0xFF3B82F6.toInt()))
+        c.drawCircle(106f, 82f, 6f, fill(0xFFEC4899.toInt()))
+        // Analog sticks
+        c.drawCircle(76f, 100f, 9f, fill(0xFF334155.toInt())); c.drawCircle(76f, 100f, 9f, stroke(0xFF22D3EE.toInt(), 2.5f))
+        c.drawCircle(104f, 100f, 9f, fill(0xFF334155.toInt())); c.drawCircle(104f, 100f, 9f, stroke(0xFFEC4899.toInt(), 2.5f))
+    }
+
+    private fun drawVrHeadset(c: Canvas) {
+        c.drawRoundRect(RectF(20f, 64f, 160f, 112f), 20f, 20f, fill(0xFF334155.toInt()))
+        c.drawRoundRect(RectF(28f, 54f, 152f, 126f), 24f, 24f, fill(0xFF0F172A.toInt()))
+        c.drawRoundRect(RectF(28f, 54f, 152f, 126f), 24f, 24f, stroke(0xFF22D3EE.toInt(), 4.5f))
+        val visor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(38f, 66f, 142f, 114f, 0xFF22D3EE.toInt(), 0xFFA855F7.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRoundRect(RectF(40f, 68f, 140f, 112f), 16f, 16f, visor)
+        val wave = Path().apply { moveTo(48f, 90f); lineTo(70f, 90f); lineTo(82f, 74f); lineTo(98f, 106f); lineTo(110f, 90f); lineTo(132f, 90f) }
+        c.drawPath(wave, stroke(Color.WHITE, 4f))
+    }
+
+    private fun drawEnergySword(c: Canvas) {
+        c.save()
+        c.rotate(-35f, 90f, 90f)
+        // Neon plasma blade glow
+        c.drawRoundRect(RectF(80f, 14f, 100f, 116f), 10f, 10f, fill(0x6622D3EE))
+        val blade = Path().apply { moveTo(90f, 14f); lineTo(98f, 34f); lineTo(96f, 116f); lineTo(84f, 116f); lineTo(82f, 34f); close() }
+        c.drawPath(blade, fill(0xFF22D3EE.toInt())); c.drawPath(blade, stroke(Color.WHITE, 3f))
+        // Guard & hilt
+        c.drawRoundRect(RectF(66f, 112f, 114f, 124f), 5f, 5f, fill(0xFFEC4899.toInt())); c.drawRoundRect(RectF(66f, 112f, 114f, 124f), 5f, 5f, strokePaint)
+        c.drawRoundRect(RectF(82f, 124f, 98f, 160f), 5f, 5f, fill(0xFF1E293B.toInt())); c.drawRoundRect(RectF(82f, 124f, 98f, 160f), 5f, 5f, strokePaint)
+        c.restore()
+    }
+
+    private fun drawHeadphones(c: Canvas) {
+        // Headband arc
+        c.drawArc(RectF(32f, 26f, 148f, 142f), 180f, 180f, false, stroke(0xFF0F172A.toInt(), 18f))
+        c.drawArc(RectF(32f, 26f, 148f, 142f), 180f, 180f, false, stroke(0xFF22D3EE.toInt(), 8f))
+        // Left & right ear cups with neon RGB rings
+        c.drawRoundRect(RectF(24f, 78f, 58f, 140f), 16f, 16f, fill(0xFF1E293B.toInt()))
+        c.drawRoundRect(RectF(24f, 78f, 58f, 140f), 16f, 16f, stroke(0xFFEC4899.toInt(), 4.5f))
+        c.drawRoundRect(RectF(122f, 78f, 156f, 140f), 16f, 16f, fill(0xFF1E293B.toInt()))
+        c.drawRoundRect(RectF(122f, 78f, 156f, 140f), 16f, 16f, stroke(0xFF22D3EE.toInt(), 4.5f))
+        // Sound wave bars in center
+        c.drawLine(74f, 108f, 74f, 126f, stroke(0xFF22D3EE.toInt(), 6f))
+        c.drawLine(90f, 94f, 90f, 134f, stroke(0xFFEC4899.toInt(), 6f))
+        c.drawLine(106f, 104f, 106f, 128f, stroke(0xFFA855F7.toInt(), 6f))
+    }
+
+    private fun drawCyberSkull(c: Canvas) {
+        // Glitch cyber helmet crest
+        c.drawCircle(90f, 76f, 48f, fill(0xFF1E293B.toInt()))
+        c.drawCircle(90f, 76f, 48f, stroke(0xFF22D3EE.toInt(), 4.5f))
+        c.drawRoundRect(RectF(62f, 106f, 118f, 146f), 10f, 10f, fill(0xFF1E293B.toInt()))
+        c.drawRoundRect(RectF(62f, 106f, 118f, 146f), 10f, 10f, stroke(0xFFEC4899.toInt(), 4f))
+        // Glowing triangular cyber eyes
+        val eL = Path().apply { moveTo(58f, 68f); lineTo(82f, 78f); lineTo(62f, 90f); close() }
+        val eR = Path().apply { moveTo(122f, 68f); lineTo(98f, 78f); lineTo(118f, 90f); close() }
+        c.drawPath(eL, fill(0xFF22D3EE.toInt()))
+        c.drawPath(eR, fill(0xFFEC4899.toInt()))
+        // Grille teeth
+        for (gx in 72..108 step 12) {
+            c.drawLine(gx.toFloat(), 116f, gx.toFloat(), 138f, stroke(0xFF38BDF8.toInt(), 4f))
+        }
+    }
+
+    private fun drawEsportsTrophy(c: Canvas) {
+        // Handles
+        c.drawArc(RectF(28f, 38f, 68f, 92f), 90f, 180f, false, stroke(0xFFF59E0B.toInt(), 9f))
+        c.drawArc(RectF(112f, 38f, 152f, 92f), -90f, 180f, false, stroke(0xFFF59E0B.toInt(), 9f))
+        // Cup
+        val cup = Path().apply { moveTo(48f, 32f); lineTo(132f, 32f); quadTo(128f, 106f, 90f, 114f); quadTo(52f, 106f, 48f, 32f); close() }
+        c.drawPath(cup, fill(0xFFFACC15.toInt())); c.drawPath(cup, strokePaint)
+        // Stem & base
+        c.drawRect(82f, 112f, 98f, 136f, fill(0xFFF59E0B.toInt()))
+        c.drawRoundRect(RectF(56f, 134f, 124f, 156f), 6f, 6f, fill(0xFF1E293B.toInt())); c.drawRoundRect(RectF(56f, 134f, 124f, 156f), 6f, 6f, stroke(0xFFFACC15.toInt(), 3.5f))
+        // Star emblem
+        c.drawCircle(90f, 66f, 14f, fill(Color.WHITE))
+        c.drawCircle(90f, 66f, 8f, fill(0xFF38BDF8.toInt()))
+    }
+
+    private fun drawSkateboard(c: Canvas) {
+        c.save()
+        c.rotate(-14f, 90f, 90f)
+        // Deck with neon gradient stripe
+        val deck = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(18f, 80f, 162f, 104f, intArrayOf(0xFFEC4899.toInt(), 0xFFA855F7.toInt(), 0xFF22D3EE.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        c.drawRoundRect(RectF(16f, 74f, 164f, 100f), 16f, 16f, deck)
+        c.drawRoundRect(RectF(16f, 74f, 164f, 100f), 16f, 16f, strokePaint)
+        // Trucks & bright urethane wheels
+        c.drawRect(44f, 100f, 56f, 112f, fill(0xFFCBD5E1.toInt()))
+        c.drawRect(124f, 100f, 136f, 112f, fill(0xFFCBD5E1.toInt()))
+        drawWheel(c, 50f, 120f, 14f, 0xFFFACC15.toInt())
+        drawWheel(c, 130f, 120f, 14f, 0xFF22D3EE.toInt())
+        c.restore()
+    }
+
+    private fun drawBmxBike(c: Canvas) {
+        // Wheels
+        c.drawCircle(44f, 122f, 28f, stroke(0xFF0F172A.toInt(), 9f))
+        c.drawCircle(44f, 122f, 22f, stroke(0xFF22D3EE.toInt(), 4f))
+        c.drawCircle(136f, 122f, 28f, stroke(0xFF0F172A.toInt(), 9f))
+        c.drawCircle(136f, 122f, 22f, stroke(0xFF22D3EE.toInt(), 4f))
+        // Frame
+        val frame = stroke(0xFFEF4444.toInt(), 7f)
+        c.drawLine(44f, 122f, 84f, 122f, frame)
+        c.drawLine(44f, 122f, 72f, 74f, frame)
+        c.drawLine(72f, 74f, 120f, 74f, frame)
+        c.drawLine(84f, 122f, 120f, 74f, frame)
+        c.drawLine(136f, 122f, 114f, 48f, frame)
+        // Handlebars & seat
+        c.drawLine(98f, 46f, 130f, 46f, stroke(0xFF0F172A.toInt(), 7f))
+        c.drawLine(58f, 68f, 84f, 68f, stroke(0xFF0F172A.toInt(), 9f))
+    }
+
+    private fun drawSurfboard(c: Canvas) {
+        c.save()
+        c.rotate(28f, 90f, 90f)
+        val board = Path().apply {
+            moveTo(90f, 14f); quadTo(132f, 68f, 114f, 162f); lineTo(66f, 162f); quadTo(48f, 68f, 90f, 14f); close()
+        }
+        val grad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(90f, 14f, 90f, 162f, intArrayOf(0xFFFDE047.toInt(), 0xFFFB923C.toInt(), 0xFFEC4899.toInt(), 0xFF0EA5E9.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        c.drawPath(board, grad)
+        c.drawPath(board, strokePaint)
+        c.drawLine(90f, 20f, 90f, 160f, stroke(Color.WHITE, 4.5f))
+        c.restore()
+    }
+
+    private fun drawBasketball(c: Canvas) {
+        c.drawCircle(90f, 90f, 58f, fill(0xFFEA580C.toInt()))
+        c.drawCircle(90f, 90f, 58f, strokePaint)
+        c.drawLine(32f, 90f, 148f, 90f, stroke(0xFF0F172A.toInt(), 4.5f))
+        c.drawLine(90f, 32f, 90f, 148f, stroke(0xFF0F172A.toInt(), 4.5f))
+        c.drawArc(RectF(42f, 40f, 88f, 140f), -65f, 130f, false, stroke(0xFF0F172A.toInt(), 4f))
+        c.drawArc(RectF(92f, 40f, 138f, 140f), 115f, 130f, false, stroke(0xFF0F172A.toInt(), 4f))
+    }
+
+    private fun drawFootyBall(c: Canvas) {
+        c.save()
+        c.rotate(-24f, 90f, 90f)
+        // Aussie Sherrin red/leather oval footy ball!
+        c.drawOval(RectF(26f, 50f, 154f, 130f), fill(0xFFDC2626.toInt()))
+        c.drawOval(RectF(26f, 50f, 154f, 130f), strokePaint)
+        c.drawLine(36f, 90f, 144f, 90f, stroke(0xFFFACC15.toInt(), 3.5f))
+        // Crisp white laces
+        c.drawLine(72f, 76f, 108f, 76f, stroke(Color.WHITE, 4f))
+        for (lx in 76..104 step 9) {
+            c.drawLine(lx.toFloat(), 70f, lx.toFloat(), 82f, stroke(Color.WHITE, 3f))
+        }
+        c.restore()
+    }
+
+    private fun drawSneaker(c: Canvas) {
+        // Chunky white sole
+        c.drawRoundRect(RectF(22f, 118f, 162f, 142f), 10f, 10f, fill(Color.WHITE))
+        c.drawRoundRect(RectF(22f, 118f, 162f, 142f), 10f, 10f, strokePaint)
+        // High-top upper
+        val upper = Path().apply {
+            moveTo(28f, 118f); lineTo(36f, 48f); lineTo(84f, 48f); lineTo(106f, 88f)
+            quadTo(156f, 88f, 158f, 118f); close()
+        }
+        c.drawPath(upper, fill(0xFFEF4444.toInt())); c.drawPath(upper, strokePaint)
+        // Lightning side swoosh
+        val sw = Path().apply { moveTo(46f, 104f); lineTo(92f, 84f); lineTo(84f, 100f); lineTo(132f, 96f); lineTo(74f, 112f); close() }
+        c.drawPath(sw, fill(0xFF22D3EE.toInt()))
+        // Laces
+        c.drawLine(82f, 64f, 98f, 64f, stroke(Color.WHITE, 4f))
+        c.drawLine(88f, 76f, 104f, 76f, stroke(Color.WHITE, 4f))
+    }
+
+    private fun drawSupercar(c: Canvas) {
+        // Matte black & neon cyan wedge hypercar
+        c.drawRect(18f, 76f, 44f, 84f, fill(0xFF22D3EE.toInt()))
+        val body = Path().apply {
+            moveTo(20f, 120f); lineTo(24f, 92f); lineTo(68f, 72f); lineTo(116f, 72f)
+            lineTo(166f, 98f); lineTo(166f, 120f); close()
+        }
+        c.drawPath(body, fill(0xFF0F172A.toInt())); c.drawPath(body, stroke(0xFF22D3EE.toInt(), 4f))
+        val glass = Path().apply { moveTo(68f, 76f); lineTo(110f, 76f); lineTo(126f, 94f); lineTo(58f, 94f); close() }
+        c.drawPath(glass, fill(0xFF38BDF8.toInt()))
+        c.drawLine(30f, 108f, 158f, 108f, stroke(0xFF22D3EE.toInt(), 3.5f))
+        drawWheel(c, 52f, 124f, 20f, 0xFF22D3EE.toInt())
+        drawWheel(c, 134f, 124f, 20f, 0xFF22D3EE.toInt())
+    }
+
+    private fun drawJdmDrift(c: Canvas) {
+        // Neon pink underglow!
+        c.drawOval(RectF(26f, 128f, 154f, 148f), fill(0x88EC4899.toInt()))
+        // Tall JDM wing
+        c.drawLine(30f, 92f, 24f, 68f, stroke(0xFF0F172A.toInt(), 6f))
+        c.drawRect(14f, 64f, 44f, 72f, fill(0xFFEC4899.toInt()))
+        val body = Path().apply {
+            moveTo(22f, 120f); lineTo(22f, 92f); lineTo(56f, 90f); lineTo(76f, 68f)
+            lineTo(120f, 68f); lineTo(162f, 94f); lineTo(162f, 120f); close()
+        }
+        c.drawPath(body, fill(0xFF7E22CE.toInt())); c.drawPath(body, stroke(0xFFEC4899.toInt(), 4f))
+        c.drawRect(74f, 74f, 118f, 90f, fill(0xFF38BDF8.toInt()))
+        drawWheel(c, 52f, 124f, 19f, 0xFFEC4899.toInt())
+        drawWheel(c, 132f, 124f, 19f, 0xFFEC4899.toInt())
+    }
+
+    private fun drawDirtBike(c: Canvas) {
+        drawWheel(c, 44f, 126f, 24f, 0xFF22C55E.toInt())
+        drawWheel(c, 138f, 126f, 24f, 0xFF22C55E.toInt())
+        // High suspension & green motocross body
+        c.drawLine(138f, 126f, 114f, 52f, stroke(0xFFE2E8F0.toInt(), 7f))
+        c.drawLine(44f, 126f, 88f, 94f, stroke(0xFF94A3B8.toInt(), 7f))
+        val body = Path().apply { moveTo(36f, 78f); lineTo(90f, 82f); lineTo(122f, 64f); lineTo(146f, 74f); lineTo(106f, 108f); lineTo(70f, 106f); close() }
+        c.drawPath(body, fill(0xFF16A34A.toInt())); c.drawPath(body, strokePaint)
+        c.drawLine(104f, 50f, 126f, 44f, stroke(0xFF0F172A.toInt(), 7f))
+    }
+
+    private fun drawCyberMoto(c: Canvas) {
+        // Futuristic Tron lightcycle!
+        c.drawCircle(46f, 120f, 26f, fill(0xFF0F172A.toInt()))
+        c.drawCircle(46f, 120f, 26f, stroke(0xFF22D3EE.toInt(), 6f))
+        c.drawCircle(136f, 120f, 26f, fill(0xFF0F172A.toInt()))
+        c.drawCircle(136f, 120f, 26f, stroke(0xFF22D3EE.toInt(), 6f))
+        val canopy = Path().apply { moveTo(30f, 104f); quadTo(88f, 46f, 154f, 98f); lineTo(142f, 120f); lineTo(38f, 120f); close() }
+        c.drawPath(canopy, fill(0xFF0F172A.toInt())); c.drawPath(canopy, stroke(0xFF38BDF8.toInt(), 4.5f))
+        val streak = Path().apply { moveTo(44f, 100f); quadTo(90f, 66f, 144f, 102f) }
+        c.drawPath(streak, stroke(0xFF22D3EE.toInt(), 5f))
+    }
+
+    private fun drawDroneFpv(c: Canvas) {
+        // X-frame arms
+        c.drawLine(34f, 44f, 146f, 136f, stroke(0xFF1E293B.toInt(), 11f))
+        c.drawLine(146f, 44f, 34f, 136f, stroke(0xFF1E293B.toInt(), 11f))
+        // 4 glowing spinning rotor discs
+        for ((rx, ry, col) in listOf(Triple(34f, 44f, 0xFF22D3EE.toInt()), Triple(146f, 44f, 0xFFEC4899.toInt()), Triple(34f, 136f, 0xFFEC4899.toInt()), Triple(146f, 136f, 0xFF22D3EE.toInt()))) {
+            c.drawCircle(rx, ry, 24f, fill(0x4438BDF8))
+            c.drawCircle(rx, ry, 24f, stroke(col, 4f))
+            c.drawCircle(rx, ry, 6f, fill(Color.WHITE))
+        }
+        // Center FPV camera pod
+        c.drawRoundRect(RectF(66f, 66f, 114f, 114f), 14f, 14f, fill(0xFF0F172A.toInt()))
+        c.drawRoundRect(RectF(66f, 66f, 114f, 114f), 14f, 14f, stroke(0xFF38BDF8.toInt(), 3.5f))
+        c.drawCircle(90f, 90f, 12f, fill(0xFF22D3EE.toInt()))
+    }
+
+    private fun drawStealthJet(c: Canvas) {
+        // Angular matte-black B2 / F22 stealth jet
+        val jet = Path().apply {
+            moveTo(166f, 90f); lineTo(74f, 32f); lineTo(42f, 46f); lineTo(58f, 76f)
+            lineTo(24f, 70f); lineTo(34f, 90f); lineTo(24f, 110f); lineTo(58f, 104f)
+            lineTo(42f, 134f); lineTo(74f, 148f); close()
+        }
+        c.drawPath(jet, fill(0xFF1E293B.toInt()))
+        c.drawPath(jet, stroke(0xFF94A3B8.toInt(), 4f))
+        c.drawOval(RectF(96f, 80f, 134f, 100f), fill(0xFFF59E0B.toInt()))
+    }
+
+    private fun drawCyberWolf(c: Canvas) {
+        // Sharp angular neon blue/purple cyber wolf head!
+        val head = Path().apply {
+            moveTo(46f, 30f); lineTo(70f, 60f); lineTo(110f, 60f); lineTo(134f, 30f)
+            lineTo(144f, 94f); lineTo(118f, 136f); lineTo(90f, 154f); lineTo(62f, 136f); lineTo(36f, 94f); close()
+        }
+        c.drawPath(head, fill(0xFF0F172A.toInt()))
+        c.drawPath(head, stroke(0xFF38BDF8.toInt(), 5f))
+        // Glowing fierce eyes
+        val eyeL = Path().apply { moveTo(56f, 84f); lineTo(80f, 94f); lineTo(60f, 98f); close() }
+        val eyeR = Path().apply { moveTo(124f, 84f); lineTo(100f, 94f); lineTo(120f, 98f); close() }
+        c.drawPath(eyeL, fill(0xFF22D3EE.toInt()))
+        c.drawPath(eyeR, fill(0xFF22D3EE.toInt()))
+        // Snout accent
+        val snout = Path().apply { moveTo(78f, 122f); lineTo(102f, 122f); lineTo(90f, 136f); close() }
+        c.drawPath(snout, fill(0xFFA855F7.toInt()))
+    }
+
+    private fun drawSamuraiMask(c: Canvas) {
+        // Neo-Tokyo golden horns
+        val hL = Path().apply { moveTo(66f, 52f); lineTo(34f, 18f); lineTo(54f, 62f); close() }
+        val hR = Path().apply { moveTo(114f, 52f); lineTo(146f, 18f); lineTo(126f, 62f); close() }
+        c.drawPath(hL, fill(0xFFFACC15.toInt())); c.drawPath(hL, strokePaint)
+        c.drawPath(hR, fill(0xFFFACC15.toInt())); c.drawPath(hR, strokePaint)
+        // Crimson Oni mask
+        val face = Path().apply {
+            moveTo(46f, 54f); lineTo(134f, 54f); lineTo(142f, 108f); lineTo(90f, 152f); lineTo(38f, 108f); close()
+        }
+        c.drawPath(face, fill(0xFFDC2626.toInt())); c.drawPath(face, stroke(0xFFFACC15.toInt(), 4.5f))
+        // Fierce glowing yellow eyes
+        c.drawLine(58f, 82f, 80f, 92f, stroke(0xFFFDE047.toInt(), 7f))
+        c.drawLine(122f, 82f, 100f, 92f, stroke(0xFFFDE047.toInt(), 7f))
+        // Fangs
+        val fL = Path().apply { moveTo(64f, 124f); lineTo(72f, 104f); lineTo(78f, 124f); close() }
+        val fR = Path().apply { moveTo(116f, 124f); lineTo(108f, 104f); lineTo(102f, 124f); close() }
+        c.drawPath(fL, fill(Color.WHITE)); c.drawPath(fR, fill(Color.WHITE))
+    }
+
+    private fun drawMechaWing(c: Canvas) {
+        // Glowing anime energy wings
+        val wL = Path().apply { moveTo(68f, 86f); lineTo(14f, 34f); lineTo(24f, 92f); lineTo(58f, 112f); close() }
+        val wR = Path().apply { moveTo(112f, 86f); lineTo(166f, 34f); lineTo(156f, 92f); lineTo(122f, 112f); close() }
+        c.drawPath(wL, fill(0xFF22D3EE.toInt())); c.drawPath(wL, strokePaint)
+        c.drawPath(wR, fill(0xFF22D3EE.toInt())); c.drawPath(wR, strokePaint)
+        // Sleek white/crimson Gundam-style mech torso & V-fin head
+        c.drawRoundRect(RectF(62f, 76f, 118f, 134f), 12f, 12f, fill(0xFFE2E8F0.toInt())); c.drawRoundRect(RectF(62f, 76f, 118f, 134f), 12f, 12f, strokePaint)
+        c.drawRect(74f, 90f, 106f, 114f, fill(0xFF2563EB.toInt()))
+        c.drawCircle(90f, 102f, 8f, fill(0xFFFACC15.toInt()))
+        c.drawRoundRect(RectF(68f, 36f, 112f, 74f), 10f, 10f, fill(Color.WHITE)); c.drawRoundRect(RectF(68f, 36f, 112f, 74f), 10f, 10f, strokePaint)
+        // Gold V-fin
+        c.drawLine(90f, 44f, 58f, 24f, stroke(0xFFFACC15.toInt(), 6f))
+        c.drawLine(90f, 44f, 122f, 24f, stroke(0xFFFACC15.toInt(), 6f))
+        c.drawRect(76f, 52f, 104f, 60f, fill(0xFF22C55E.toInt()))
+    }
+
+    private fun drawLightningBolt(c: Canvas) {
+        val bolt = Path().apply {
+            moveTo(106f, 16f); lineTo(46f, 94f); lineTo(86f, 94f); lineTo(72f, 164f)
+            lineTo(136f, 80f); lineTo(96f, 80f); close()
+        }
+        val grad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(90f, 16f, 90f, 164f, 0xFFFEF08A.toInt(), 0xFF22D3EE.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawPath(bolt, grad)
+        c.drawPath(bolt, stroke(0xFF0F172A.toInt(), 5f))
+    }
+
+    private fun drawMusicEq(c: Canvas) {
+        c.drawRoundRect(RectF(22f, 44f, 158f, 136f), 18f, 18f, fill(0xFF0F172A.toInt()))
+        c.drawRoundRect(RectF(22f, 44f, 158f, 136f), 18f, 18f, stroke(0xFFA855F7.toInt(), 4.5f))
+        val bars = listOf(42f to 62f, 62f to 36f, 82f to 72f, 102f to 44f, 122f to 66f, 138f to 52f)
+        val cols = listOf(0xFF22D3EE.toInt(), 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), 0xFFEC4899.toInt(), 0xFFFACC15.toInt(), 0xFF22C55E.toInt())
+        bars.forEachIndexed { idx, (bx, h) ->
+            c.drawRoundRect(RectF(bx - 6f, 124f - h, bx + 6f, 124f), 4f, 4f, fill(cols[idx]))
+        }
+    }
+
+    private fun drawGalaxyPortal(c: Canvas) {
+        val cols = listOf(0xFFEC4899.toInt(), 0xFFA855F7.toInt(), 0xFF38BDF8.toInt(), 0xFF22D3EE.toInt())
+        cols.forEachIndexed { idx, col ->
+            val r = 64f - idx * 14f
+            c.drawArc(RectF(90f - r, 90f - r, 90f + r, 90f + r), idx * 75f, 250f, false, stroke(col, 9f))
+        }
+        c.drawCircle(90f, 90f, 12f, fill(Color.WHITE))
     }
 
     private fun drawWheel(c: Canvas, cx: Float, cy: Float, r: Float, rimCol: Int = 0xFFFBBF24.toInt()) {
@@ -1089,6 +1649,13 @@ object KidsArtworkRenderer {
                 KidsStickerMotion.SPIN -> {
                     val r = RectF(baseX, baseY, baseX + sz, baseY + sz)
                     canvas.rotate(secMs * 0.036f, r.centerX(), r.centerY())
+                    canvas.drawBitmap(bmp, null, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    if (st.uid == selectedStickerUid) drawSelectionHalo(canvas, r)
+                }
+                KidsStickerMotion.PULSE -> {
+                    val sc = 0.92f + abs(sin((secMs * 0.006283f + phase).toDouble())).toFloat() * 0.16f
+                    val r = RectF(baseX, baseY, baseX + sz, baseY + sz)
+                    canvas.scale(sc, sc, r.centerX(), r.centerY())
                     canvas.drawBitmap(bmp, null, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                     if (st.uid == selectedStickerUid) drawSelectionHalo(canvas, r)
                 }

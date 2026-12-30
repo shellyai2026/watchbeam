@@ -97,7 +97,23 @@ class KidsWatchFaceEndToEndTest {
                 )
             ),
             KidsWatchFaceSpec.randomSurprise("Star", Random(42)).copy(clockStyle = KidsClockStyle.FUN_ARMS),
-            KidsWatchFaceSpec.randomSurprise("Turbo", Random(99)).copy(clockStyle = KidsClockStyle.HYBRID)
+            KidsWatchFaceSpec.randomSurprise("Turbo", Random(99)).copy(clockStyle = KidsClockStyle.HYBRID),
+            KidsWatchFaceSpec(
+                id = "teengamerpro",
+                name = "Teen Cyber Pro",
+                versionCode = 3,
+                backdrop = KidsBackdrop.GAMER_RGB,
+                clockStyle = KidsClockStyle.BIG_DIGITAL,
+                customName = "Gomesy61",
+                nameColorHex = "#38BDF8",
+                nameSize = KidsTextSize.LARGE,
+                stickers = listOf(
+                    KidsPlacedSticker(10L, KidsStickerKind.GAME_CONTROLLER, 0.50f, 0.66f, KidsStickerSize.BIG, KidsStickerMotion.PULSE),
+                    KidsPlacedSticker(11L, KidsStickerKind.SUPERCAR, 0.72f, 0.30f, KidsStickerSize.SMALL, KidsStickerMotion.ORBIT_RIM),
+                    KidsPlacedSticker(12L, KidsStickerKind.SKATEBOARD, 0.30f, 0.68f, KidsStickerSize.MEDIUM, KidsStickerMotion.ZOOM_ACROSS),
+                    KidsPlacedSticker(13L, KidsStickerKind.CYBER_WOLF, 0.28f, 0.32f, KidsStickerSize.SMALL, KidsStickerMotion.PULSE)
+                )
+            )
         )
 
         val sdkBuildTools = File("/opt/android-sdk/build-tools/35.0.0")

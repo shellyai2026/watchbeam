@@ -205,6 +205,17 @@ object KidsWffXmlGenerator {
                 sb.appendLine("""            </PartImage>""")
                 sb.appendLine("""        </Group>""")
             }
+            KidsStickerMotion.PULSE -> {
+                val ph = String.format(Locale.US, "%.2f", phaseOffset)
+                sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
+                sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")
+                sb.appendLine("""            <Transform target="scaleX" value="0.92 + abs(sin(([SECOND_MILLISECOND] * 0.006283) + $ph)) * 0.16" />""")
+                sb.appendLine("""            <Transform target="scaleY" value="0.92 + abs(sin(([SECOND_MILLISECOND] * 0.006283) + $ph)) * 0.16" />""")
+                sb.appendLine("""            <PartImage x="0" y="0" width="$sz" height="$sz" alpha="255">""")
+                sb.appendLine("""                <Image resource="$resName" />""")
+                sb.appendLine("""            </PartImage>""")
+                sb.appendLine("""        </Group>""")
+            }
             KidsStickerMotion.WRIST_TILT -> {
                 sb.appendLine("""        <Group name="kids_sticker_$idx" x="$x" y="$y" width="$sz" height="$sz" pivotX="0.5" pivotY="0.5" alpha="255">""")
                 sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="95" />""")

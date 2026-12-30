@@ -13,6 +13,10 @@ enum class KidsStickerCategory(val label: String) {
     CARS("Cars"),
     PLANES("Planes"),
     ROBOTS("Robots"),
+    GAMING("Gaming"),
+    SPORTS_SKATE("Sports"),
+    SUPERCARS("Supercars"),
+    COOL_CYBER("Cyber"),
     DINOS("Dinos"),
     ANIMALS("Animals"),
     SPACE_FUN("Space & Fun")
@@ -24,6 +28,7 @@ enum class KidsStickerMotion(val label: String) {
     WIGGLE("Wiggle"),
     ZOOM_ACROSS("Zoom"),
     SPIN("Spin"),
+    PULSE("Neon Pulse"),
     WRIST_TILT("Wrist Tilt"),
     STILL("Still")
 }
@@ -72,6 +77,38 @@ enum class KidsStickerKind(
     RETRO_ROBOT("Retro Bot", KidsStickerCategory.ROBOTS, KidsStickerMotion.WIGGLE),
     MINI_BOT("Turbo Bot", KidsStickerCategory.ROBOTS, KidsStickerMotion.WRIST_TILT),
 
+    // Teen Pack 1: Gaming & Esports
+    GAME_CONTROLLER("RGB Gamepad", KidsStickerCategory.GAMING, KidsStickerMotion.PULSE),
+    VR_HEADSET("VR Visor", KidsStickerCategory.GAMING, KidsStickerMotion.BOUNCE),
+    ENERGY_SWORD("Neon Katana", KidsStickerCategory.GAMING, KidsStickerMotion.WIGGLE),
+    HEADPHONES("RGB Headset", KidsStickerCategory.GAMING, KidsStickerMotion.PULSE),
+    CYBER_SKULL("Glitch Crest", KidsStickerCategory.GAMING, KidsStickerMotion.PULSE),
+    ESPORTS_TROPHY("Pro Trophy", KidsStickerCategory.GAMING, KidsStickerMotion.BOUNCE),
+
+    // Teen Pack 2: Sports, Skate & Surf
+    SKATEBOARD("Skateboard", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.ZOOM_ACROSS),
+    BMX_BIKE("Stunt BMX", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.BOUNCE),
+    SURFBOARD("Surfboard", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.WIGGLE),
+    BASKETBALL("Basketball", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.SPIN),
+    FOOTY_BALL("Footy Ball", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.SPIN),
+    SNEAKER("Hype Sneaker", KidsStickerCategory.SPORTS_SKATE, KidsStickerMotion.BOUNCE),
+
+    // Teen Pack 3: Supercars, Bikes & Drones
+    SUPERCAR("Hypercar", KidsStickerCategory.SUPERCARS, KidsStickerMotion.ORBIT_RIM),
+    JDM_DRIFT("JDM Drift", KidsStickerCategory.SUPERCARS, KidsStickerMotion.ZOOM_ACROSS),
+    DIRT_BIKE("Dirt Bike", KidsStickerCategory.SUPERCARS, KidsStickerMotion.BOUNCE),
+    CYBER_MOTO("Lightcycle", KidsStickerCategory.SUPERCARS, KidsStickerMotion.ORBIT_RIM),
+    DRONE_FPV("FPV Drone", KidsStickerCategory.SUPERCARS, KidsStickerMotion.WRIST_TILT),
+    STEALTH_JET("Stealth Jet", KidsStickerCategory.SUPERCARS, KidsStickerMotion.ORBIT_RIM),
+
+    // Teen Pack 4: Cool & Cyber
+    CYBER_WOLF("Cyber Wolf", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.PULSE),
+    SAMURAI_MASK("Oni Mask", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.WIGGLE),
+    MECHA_WING("Winged Mech", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.BOUNCE),
+    LIGHTNING_BOLT("Volt Bolt", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.PULSE),
+    MUSIC_EQ("Synth Deck", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.PULSE),
+    GALAXY_PORTAL("Vortex", KidsStickerCategory.COOL_CYBER, KidsStickerMotion.SPIN),
+
     // Dinosaurs
     T_REX("T-Rex", KidsStickerCategory.DINOS, KidsStickerMotion.BOUNCE),
     BRONTOSAURUS("Long Neck", KidsStickerCategory.DINOS, KidsStickerMotion.WIGGLE),
@@ -102,6 +139,13 @@ enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: B
     RACE_TRACK("Race Track", "#EF4444", false),
     TRAIN_VALLEY("Train Valley", "#F59E0B", true),
     OUTER_SPACE("Outer Space", "#38BDF8", false),
+    NEON_CYBER("Cyber City", "#EC4899", false),
+    GAMER_RGB("Gamer RGB", "#22D3EE", false),
+    SKATE_GRAFFITI("Street Art", "#FACC15", false),
+    SUNSET_SURF("Sunset Surf", "#FB923C", false),
+    AURORA_PEAKS("Aurora Night", "#34D399", false),
+    STADIUM_LIGHTS("Night Turf", "#4ADE80", false),
+    CARBON_SPEED("Carbon Fiber", "#EF4444", false),
     OCEAN_WAVES("Ocean", "#0EA5E9", true),
     DINO_JUNGLE("Dino Jungle", "#22C55E", false),
     RAINBOW_SKY("Rainbow Sky", "#EC4899", true),
@@ -223,6 +267,7 @@ data class KidsWatchFaceSpec(
 
         fun randomSurprise(existingName: String = "", rng: Random = Random()): KidsWatchFaceSpec {
             val themes = listOf(
+                // Kids Themes
                 Triple("Space Blast", KidsBackdrop.OUTER_SPACE, listOf(KidsStickerKind.SPACE_ROCKET, KidsStickerKind.ASTRONAUT, KidsStickerKind.RINGED_PLANET, KidsStickerKind.JETPACK_ROBOT)),
                 Triple("Monster Rally", KidsBackdrop.RACE_TRACK, listOf(KidsStickerKind.MONSTER_CRUSHER, KidsStickerKind.FLAME_MONSTER, KidsStickerKind.RACE_CAR, KidsStickerKind.HELICOPTER)),
                 Triple("Dino World", KidsBackdrop.DINO_JUNGLE, listOf(KidsStickerKind.T_REX, KidsStickerKind.PTERODACTYL, KidsStickerKind.BRONTOSAURUS, KidsStickerKind.SMILING_SUN)),
@@ -230,7 +275,15 @@ data class KidsWatchFaceSpec(
                 Triple("Ocean Splash", KidsBackdrop.OCEAN_WAVES, listOf(KidsStickerKind.SHARK, KidsStickerKind.DOLPHIN, KidsStickerKind.PIRATE_SHIP, KidsStickerKind.HOT_AIR_BALLOON)),
                 Triple("Robo Party", KidsBackdrop.NIGHT_STARS, listOf(KidsStickerKind.WAVING_ROBOT, KidsStickerKind.RETRO_ROBOT, KidsStickerKind.JET_FIGHTER, KidsStickerKind.RINGED_PLANET)),
                 Triple("Rainbow Magic", KidsBackdrop.RAINBOW_SKY, listOf(KidsStickerKind.UNICORN, KidsStickerKind.BUTTERFLY, KidsStickerKind.RAINBOW, KidsStickerKind.KITTY)),
-                Triple("Rescue Heroes", KidsBackdrop.CONSTRUCTION, listOf(KidsStickerKind.FIRE_TRUCK, KidsStickerKind.POLICE_CAR, KidsStickerKind.DIGGER, KidsStickerKind.HELICOPTER))
+                Triple("Rescue Heroes", KidsBackdrop.CONSTRUCTION, listOf(KidsStickerKind.FIRE_TRUCK, KidsStickerKind.POLICE_CAR, KidsStickerKind.DIGGER, KidsStickerKind.HELICOPTER)),
+                // Teen Themes (14+)
+                Triple("Pro Gamer RGB", KidsBackdrop.GAMER_RGB, listOf(KidsStickerKind.GAME_CONTROLLER, KidsStickerKind.HEADPHONES, KidsStickerKind.VR_HEADSET, KidsStickerKind.LIGHTNING_BOLT)),
+                Triple("Cyber Drift", KidsBackdrop.NEON_CYBER, listOf(KidsStickerKind.JDM_DRIFT, KidsStickerKind.CYBER_MOTO, KidsStickerKind.SAMURAI_MASK, KidsStickerKind.GALAXY_PORTAL)),
+                Triple("Street Skate", KidsBackdrop.SKATE_GRAFFITI, listOf(KidsStickerKind.SKATEBOARD, KidsStickerKind.SNEAKER, KidsStickerKind.BMX_BIKE, KidsStickerKind.MUSIC_EQ)),
+                Triple("Sunset Surf", KidsBackdrop.SUNSET_SURF, listOf(KidsStickerKind.SURFBOARD, KidsStickerKind.SHARK, KidsStickerKind.DRONE_FPV, KidsStickerKind.SMILING_SUN)),
+                Triple("Hyper Carbon", KidsBackdrop.CARBON_SPEED, listOf(KidsStickerKind.SUPERCAR, KidsStickerKind.STEALTH_JET, KidsStickerKind.DIRT_BIKE, KidsStickerKind.LIGHTNING_BOLT)),
+                Triple("Aurora Cyber", KidsBackdrop.AURORA_PEAKS, listOf(KidsStickerKind.CYBER_WOLF, KidsStickerKind.MECHA_WING, KidsStickerKind.ENERGY_SWORD, KidsStickerKind.GALAXY_PORTAL)),
+                Triple("Night Match", KidsBackdrop.STADIUM_LIGHTS, listOf(KidsStickerKind.FOOTY_BALL, KidsStickerKind.BASKETBALL, KidsStickerKind.SOCCER_BALL, KidsStickerKind.ESPORTS_TROPHY))
             )
             val (title, backdrop, pool) = themes[rng.nextInt(themes.size)]
             val shuffled = pool.shuffled(rng).take(3)
@@ -259,7 +312,7 @@ data class KidsWatchFaceSpec(
                 clockStyle = clockStyle,
                 timeColorHex = textColor,
                 customName = existingName.take(MAX_NAME_LENGTH),
-                nameColorHex = if (backdrop.isLight) "#DC2626" else "#FBBF24",
+                nameColorHex = if (backdrop.isLight) "#DC2626" else "#38BDF8",
                 stickers = stickers
             )
         }

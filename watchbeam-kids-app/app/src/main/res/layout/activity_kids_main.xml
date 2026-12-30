@@ -33,7 +33,7 @@
             android:background="@color/kids_bg_card"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:text="v1.0.0"
+            android:text="v1.1.0"
             android:textColor="@color/kids_accent_sky"
             android:textSize="10.5sp"
             android:textStyle="bold" />
