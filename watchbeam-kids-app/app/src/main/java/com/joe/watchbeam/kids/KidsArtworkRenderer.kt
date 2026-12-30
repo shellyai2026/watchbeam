@@ -577,6 +577,13 @@ object KidsArtworkRenderer {
 
     private fun drawSticker(c: Canvas, kind: KidsStickerKind) {
         when (kind) {
+            KidsStickerKind.STICKMAN_RED_CAP -> drawStickman(c, capCol = 0xFFDC2626.toInt(), shoeCol = 0xFFFACC15.toInt(), backwardsCap = false, shades = false, prop = "wave")
+            KidsStickerKind.STICKMAN_BLUE_CAP -> drawStickman(c, capCol = 0xFF2563EB.toInt(), shoeCol = 0xFF38BDF8.toInt(), backwardsCap = true, shades = false, prop = "peace")
+            KidsStickerKind.STICKMAN_GOLD_CAP -> drawStickman(c, capCol = 0xFFF59E0B.toInt(), shoeCol = 0xFFEF4444.toInt(), backwardsCap = false, shades = false, prop = "cheer")
+            KidsStickerKind.STICKMAN_NEON_CAP -> drawStickman(c, capCol = 0xFF0F172A.toInt(), shoeCol = 0xFF22D3EE.toInt(), backwardsCap = true, shades = true, prop = "cool")
+            KidsStickerKind.STICKMAN_SKATER -> drawStickman(c, capCol = 0xFFEF4444.toInt(), shoeCol = 0xFFFACC15.toInt(), backwardsCap = true, shades = false, prop = "skate")
+            KidsStickerKind.STICKMAN_SPORT -> drawStickman(c, capCol = 0xFF16A34A.toInt(), shoeCol = 0xFFF97316.toInt(), backwardsCap = false, shades = false, prop = "soccer")
+
             KidsStickerKind.STEAM_TRAIN -> drawTrain(c, 0xFFDC2626.toInt(), 0xFF2563EB.toInt(), 0xFFFBBF24.toInt(), steam = true)
             KidsStickerKind.BULLET_TRAIN -> drawBulletTrain(c)
             KidsStickerKind.RAINBOW_TRAIN -> drawTrain(c, 0xFFEC4899.toInt(), 0xFF38BDF8.toInt(), 0xFF22C55E.toInt(), steam = true)
@@ -654,6 +661,151 @@ object KidsArtworkRenderer {
             KidsStickerKind.PIRATE_SHIP -> drawPirateShip(c)
             KidsStickerKind.SOCCER_BALL -> drawSoccerBall(c)
         }
+    }
+
+    // ==================== 6 ANIMATED STICKMEN WITH SHOES & BASEBALL CAPS ====================
+
+    private fun drawStickman(
+        c: Canvas,
+        capCol: Int,
+        shoeCol: Int,
+        backwardsCap: Boolean,
+        shades: Boolean,
+        prop: String
+    ) {
+        val bodyShiftY = if (prop == "skate") -10f else 0f
+        val headCx = 90f
+        val headCy = 58f + bodyShiftY
+        val neckY = 82f + bodyShiftY
+        val hipY = 122f + bodyShiftY
+        val footY = 152f + bodyShiftY
+
+        // Crisp light halo + bold dark stick stroke so stickman pops on BOTH black & white screens!
+        fun drawLimb(x1: Float, y1: Float, x2: Float, y2: Float) {
+            c.drawLine(x1, y1, x2, y2, stroke(0xFFE2E8F0.toInt(), 12f))
+            c.drawLine(x1, y1, x2, y2, stroke(0xFF0F172A.toInt(), 7f))
+        }
+
+        // Optional skateboard underneath Skate Stickman!
+        if (prop == "skate") {
+            c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, fill(0xFFEC4899.toInt()))
+            c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, strokePaint)
+            drawWheel(c, 58f, 165f, 8f, 0xFF22D3EE.toInt())
+            drawWheel(c, 122f, 165f, 8f, 0xFF22D3EE.toInt())
+        }
+
+        // Legs
+        val leftFootX = 68f
+        val rightFootX = 112f
+        drawLimb(90f, hipY, leftFootX, footY - 8f)
+        drawLimb(90f, hipY, rightFootX, footY - 8f)
+
+        // Torso
+        drawLimb(90f, neckY, 90f, hipY)
+
+        // Arms (expressive poses!)
+        val leftHandX: Float
+        val leftHandY: Float
+        val rightHandX: Float
+        val rightHandY: Float
+        when (prop) {
+            "cheer" -> {
+                leftHandX = 42f; leftHandY = 58f + bodyShiftY
+                rightHandX = 138f; rightHandY = 58f + bodyShiftY
+            }
+            "skate" -> {
+                leftHandX = 36f; leftHandY = 82f + bodyShiftY
+                rightHandX = 144f; rightHandY = 76f + bodyShiftY
+            }
+            "wave" -> {
+                leftHandX = 44f; leftHandY = 104f + bodyShiftY
+                rightHandX = 138f; rightHandY = 64f + bodyShiftY
+            }
+            else -> {
+                leftHandX = 40f; leftHandY = 92f + bodyShiftY
+                rightHandX = 140f; rightHandY = 90f + bodyShiftY
+            }
+        }
+        drawLimb(90f, neckY + 12f, leftHandX, leftHandY)
+        drawLimb(90f, neckY + 12f, rightHandX, rightHandY)
+
+        // Big chunky glossy cartoon shoes!
+        fun drawCartoonShoe(cx: Float, cy: Float, flipRight: Boolean) {
+            val left = if (flipRight) cx - 10f else cx - 28f
+            val right = if (flipRight) cx + 28f else cx + 10f
+            val shoeRect = RectF(left, cy - 16f, right, cy + 7f)
+            c.drawRoundRect(shoeRect, 12f, 12f, fill(shoeCol))
+            c.drawRoundRect(shoeRect, 12f, 12f, strokePaint)
+            // White cartoon sneaker sole
+            c.drawRoundRect(RectF(left + 2f, cy + 1f, right - 2f, cy + 7f), 4f, 4f, fill(Color.WHITE))
+            // Glossy toe highlight
+            val shineX = if (flipRight) right - 11f else left + 11f
+            c.drawCircle(shineX, cy - 8f, 4f, fill(0xAAFFFFFF.toInt()))
+        }
+        drawCartoonShoe(leftFootX, footY, flipRight = false)
+        drawCartoonShoe(rightFootX, footY, flipRight = true)
+
+        // Optional mini soccer ball next to Sport Stickman!
+        if (prop == "soccer") {
+            c.drawCircle(148f, 144f, 15f, fill(Color.WHITE))
+            c.drawCircle(148f, 144f, 15f, strokePaint)
+            c.drawCircle(148f, 144f, 5f, fill(0xFF0F172A.toInt()))
+        }
+
+        // Mickey-style white cartoon gloves!
+        fun drawGlove(gx: Float, gy: Float) {
+            val gloveCol = if (shades) 0xFF22D3EE.toInt() else Color.WHITE
+            c.drawCircle(gx, gy, 13f, fill(gloveCol))
+            c.drawCircle(gx, gy, 13f, strokePaint)
+            // Cute cartoon thumb bump
+            c.drawCircle(gx + 9f, gy - 7f, 5.5f, fill(gloveCol))
+            c.drawCircle(gx + 9f, gy - 7f, 5.5f, strokePaint)
+        }
+        drawGlove(leftHandX, leftHandY)
+        drawGlove(rightHandX, rightHandY)
+
+        // Round cartoon head
+        c.drawCircle(headCx, headCy, 27f, fill(Color.WHITE))
+        c.drawCircle(headCx, headCy, 27f, strokePaint)
+
+        // Face: expressive eyes + rosy cheeks + big smile (or cool shades!)
+        if (shades) {
+            c.drawRoundRect(RectF(headCx - 21f, headCy - 8f, headCx - 2f, headCy + 5f), 4f, 4f, fill(0xFF0F172A.toInt()))
+            c.drawRoundRect(RectF(headCx + 2f, headCy - 8f, headCx + 21f, headCy + 5f), 4f, 4f, fill(0xFF0F172A.toInt()))
+            c.drawLine(headCx - 21f, headCy - 4f, headCx + 21f, headCy - 4f, stroke(0xFF22D3EE.toInt(), 3f))
+            val grin = Path().apply { moveTo(headCx - 10f, headCy + 11f); quadTo(headCx, headCy + 19f, headCx + 11f, headCy + 10f) }
+            c.drawPath(grin, stroke(0xFF0F172A.toInt(), 3.2f))
+        } else {
+            // Big expressive cartoon eyes
+            c.drawOval(RectF(headCx - 13f, headCy - 10f, headCx - 3f, headCy + 3f), fill(0xFF0F172A.toInt()))
+            c.drawOval(RectF(headCx + 3f, headCy - 10f, headCx + 13f, headCy + 3f), fill(0xFF0F172A.toInt()))
+            c.drawCircle(headCx - 6.5f, headCy - 6f, 2.3f, fill(Color.WHITE))
+            c.drawCircle(headCx + 9.5f, headCy - 6f, 2.3f, fill(Color.WHITE))
+            // Rosy cheeks
+            c.drawCircle(headCx - 16f, headCy + 6f, 4f, fill(0x66FB7185))
+            c.drawCircle(headCx + 16f, headCy + 6f, 4f, fill(0x66FB7185))
+            // Big happy smile
+            val smile = Path().apply { moveTo(headCx - 12f, headCy + 8f); quadTo(headCx, headCy + 20f, headCx + 12f, headCy + 8f) }
+            c.drawPath(smile, stroke(0xFF0F172A.toInt(), 3.4f))
+        }
+
+        // Baseball Cap! (Dome + top button + front or backwards brim)
+        val capDome = RectF(headCx - 29f, headCy - 37f, headCx + 29f, headCy - 4f)
+        c.drawArc(capDome, 180f, 180f, true, fill(capCol))
+        c.drawArc(capDome, 180f, 180f, true, strokePaint)
+        // Top cap button
+        c.drawCircle(headCx, headCy - 37f, 4.5f, fill(if (shades) 0xFF22D3EE.toInt() else Color.WHITE))
+        c.drawCircle(headCx, headCy - 37f, 4.5f, strokePaint)
+        // Cap brim (forward right OR backwards left!)
+        val brimRect = if (backwardsCap) {
+            RectF(headCx - 46f, headCy - 25f, headCx + 24f, headCy - 15f)
+        } else {
+            RectF(headCx - 24f, headCy - 25f, headCx + 46f, headCy - 15f)
+        }
+        c.drawRoundRect(brimRect, 6f, 6f, fill(capCol))
+        c.drawRoundRect(brimRect, 6f, 6f, strokePaint)
+        // Cap front emblem dot
+        c.drawCircle(headCx, headCy - 28f, 4.5f, fill(if (shades) 0xFF22D3EE.toInt() else 0xFFFDE047.toInt()))
     }
 
     // ==================== 24 TEEN ANIMATED COMPONENTS (14+) ====================

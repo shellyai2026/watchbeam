@@ -8,6 +8,7 @@ import java.util.Locale
 import java.util.Random
 
 enum class KidsStickerCategory(val label: String) {
+    STICKMEN("Stickmen"),
     TRAINS("Trains"),
     TRUCKS("Trucks"),
     CARS("Cars"),
@@ -44,6 +45,14 @@ enum class KidsStickerKind(
     val category: KidsStickerCategory,
     val defaultMotion: KidsStickerMotion
 ) {
+    // Stickmen with Shoes, Gloves & Baseball Caps!
+    STICKMAN_RED_CAP("Red Cap Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.WIGGLE),
+    STICKMAN_BLUE_CAP("Blue Cap Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
+    STICKMAN_GOLD_CAP("Champ Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
+    STICKMAN_NEON_CAP("Cool Shades", KidsStickerCategory.STICKMEN, KidsStickerMotion.PULSE),
+    STICKMAN_SKATER("Skate Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.ZOOM_ACROSS),
+    STICKMAN_SPORT("Sport Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
+
     // Trains
     STEAM_TRAIN("Steam Train", KidsStickerCategory.TRAINS, KidsStickerMotion.ZOOM_ACROSS),
     BULLET_TRAIN("Bullet Train", KidsStickerCategory.TRAINS, KidsStickerMotion.ORBIT_RIM),
@@ -287,6 +296,7 @@ data class KidsWatchFaceSpec(
         fun randomSurprise(existingName: String = "", rng: Random = Random()): KidsWatchFaceSpec {
             val themes = listOf(
                 // Kids Themes
+                Triple("Stickman Fun", KidsBackdrop.SUNNY_PARK, listOf(KidsStickerKind.STICKMAN_RED_CAP, KidsStickerKind.STICKMAN_SKATER, KidsStickerKind.SMILING_SUN, KidsStickerKind.PUPPY)),
                 Triple("Space Blast", KidsBackdrop.OUTER_SPACE, listOf(KidsStickerKind.SPACE_ROCKET, KidsStickerKind.ASTRONAUT, KidsStickerKind.RINGED_PLANET, KidsStickerKind.JETPACK_ROBOT)),
                 Triple("Monster Rally", KidsBackdrop.RACE_TRACK, listOf(KidsStickerKind.MONSTER_CRUSHER, KidsStickerKind.FLAME_MONSTER, KidsStickerKind.RACE_CAR, KidsStickerKind.HELICOPTER)),
                 Triple("Dino World", KidsBackdrop.DINO_JUNGLE, listOf(KidsStickerKind.T_REX, KidsStickerKind.PTERODACTYL, KidsStickerKind.BRONTOSAURUS, KidsStickerKind.SMILING_SUN)),
