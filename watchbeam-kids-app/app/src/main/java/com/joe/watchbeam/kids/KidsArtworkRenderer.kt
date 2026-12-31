@@ -84,6 +84,12 @@ object KidsArtworkRenderer {
                     drawSunnyPark(canvas)
                 }
             }
+            KidsBackdrop.PLASMA_BLUE -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_BLUE)
+            KidsBackdrop.PLASMA_PURPLE -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_PURPLE)
+            KidsBackdrop.PLASMA_RED -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_RED)
+            KidsBackdrop.PLASMA_GREEN -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_GREEN)
+            KidsBackdrop.PLASMA_GOLD -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_GOLD)
+            KidsBackdrop.PLASMA_RAINBOW -> drawPlasmaOrb(canvas, KidsBackdrop.PLASMA_RAINBOW)
             KidsBackdrop.VINTAGE_CREAM -> drawVintageCream(canvas)
             KidsBackdrop.CLASSIC_SLATE -> drawClassicSlate(canvas)
             KidsBackdrop.RETRO_DIGITAL -> drawRetroDigital(canvas)
@@ -108,6 +114,313 @@ object KidsArtworkRenderer {
             KidsBackdrop.RAINBOW_SKY -> drawRainbowSky(canvas)
             KidsBackdrop.NIGHT_STARS -> drawNightStars(canvas)
             KidsBackdrop.CONSTRUCTION -> drawConstruction(canvas)
+        }
+    }
+
+    // ==================== 6 COLOURED PLASMA BALLS & HIGH-VOLTAGE LIGHTNING ====================
+
+    private data class PlasmaPalette(
+        val deepBg: Int,
+        val midGlow: Int,
+        val primaryArc: Int,
+        val secondaryArc: Int,
+        val rimGlow: Int,
+        val rainbow: Boolean = false
+    )
+
+    private fun plasmaPaletteFor(spec: KidsWatchFaceSpec): PlasmaPalette =
+        if (spec.backdrop.isPlasma) {
+            plasmaPaletteForBackdrop(spec.backdrop)
+        } else {
+            val col = runCatching { Color.parseColor(spec.lightningColorHex) }.getOrDefault(0xFF38BDF8.toInt())
+            PlasmaPalette(
+                deepBg = 0xFF020617.toInt(),
+                midGlow = (col and 0x00FFFFFF) or 0x55000000,
+                primaryArc = col,
+                secondaryArc = 0xFFA855F7.toInt(),
+                rimGlow = col,
+                rainbow = false
+            )
+        }
+
+    private fun plasmaPaletteForBackdrop(bg: KidsBackdrop): PlasmaPalette = when (bg) {
+        KidsBackdrop.PLASMA_PURPLE -> PlasmaPalette(
+            deepBg = 0xFF070214.toInt(),
+            midGlow = 0xFF4C1D95.toInt(),
+            primaryArc = 0xFFC084FC.toInt(),
+            secondaryArc = 0xFFEC4899.toInt(),
+            rimGlow = 0xFFA855F7.toInt()
+        )
+        KidsBackdrop.PLASMA_RED -> PlasmaPalette(
+            deepBg = 0xFF140305.toInt(),
+            midGlow = 0xFF7F1D1D.toInt(),
+            primaryArc = 0xFFEF4444.toInt(),
+            secondaryArc = 0xFFF97316.toInt(),
+            rimGlow = 0xFFF87171.toInt()
+        )
+        KidsBackdrop.PLASMA_GREEN -> PlasmaPalette(
+            deepBg = 0xFF021409.toInt(),
+            midGlow = 0xFF14532D.toInt(),
+            primaryArc = 0xFF22C55E.toInt(),
+            secondaryArc = 0xFFA3E635.toInt(),
+            rimGlow = 0xFF4ADE80.toInt()
+        )
+        KidsBackdrop.PLASMA_GOLD -> PlasmaPalette(
+            deepBg = 0xFF140D02.toInt(),
+            midGlow = 0xFF78350F.toInt(),
+            primaryArc = 0xFFFACC15.toInt(),
+            secondaryArc = 0xFFFB923C.toInt(),
+            rimGlow = 0xFFFDE047.toInt()
+        )
+        KidsBackdrop.PLASMA_RAINBOW -> PlasmaPalette(
+            deepBg = 0xFF060416.toInt(),
+            midGlow = 0xFF312E81.toInt(),
+            primaryArc = 0xFF22D3EE.toInt(),
+            secondaryArc = 0xFFEC4899.toInt(),
+            rimGlow = 0xFFC084FC.toInt(),
+            rainbow = true
+        )
+        else -> PlasmaPalette(
+            deepBg = 0xFF020918.toInt(),
+            midGlow = 0xFF1E3A8A.toInt(),
+            primaryArc = 0xFF22D3EE.toInt(),
+            secondaryArc = 0xFF3B82F6.toInt(),
+            rimGlow = 0xFF38BDF8.toInt()
+        )
+    }
+
+    private val rainbowArcColors = intArrayOf(
+        0xFF22D3EE.toInt(), 0xFFEC4899.toInt(), 0xFFFACC15.toInt(),
+        0xFF4ADE80.toInt(), 0xFFA855F7.toInt(), 0xFFFB923C.toInt()
+    )
+
+    private fun drawPlasmaOrb(c: Canvas, bg: KidsBackdrop) {
+        val pal = plasmaPaletteForBackdrop(bg)
+        // Deep glass globe interior radial glow
+        val globe = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                225f, 225f, 225f,
+                intArrayOf(pal.primaryArc, pal.midGlow, pal.deepBg, 0xFF01030A.toInt()),
+                floatArrayOf(0.0f, 0.34f, 0.78f, 1.0f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        c.drawRect(0f, 0f, 450f, 450f, globe)
+
+        // Subtle electrified outer glass rim
+        c.drawCircle(225f, 225f, 217f, stroke((pal.rimGlow and 0x00FFFFFF) or 0xAA000000.toInt(), 8f))
+        c.drawCircle(225f, 225f, 209f, stroke((pal.primaryArc and 0x00FFFFFF) or 0x55000000, 2.5f))
+
+        // Glossy 3D glass sphere top-left reflection arc
+        c.drawArc(RectF(26f, 26f, 424f, 424f), 205f, 65f, false, stroke(0x28FFFFFF, 12f))
+
+        // Center glowing Tesla electrode core!
+        val coreGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                225f, 225f, 64f,
+                intArrayOf(Color.WHITE, pal.primaryArc, (pal.secondaryArc and 0x00FFFFFF) or 0x44000000, 0x00000000),
+                floatArrayOf(0.0f, 0.30f, 0.65f, 1.0f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        c.drawCircle(225f, 225f, 64f, coreGlow)
+        c.drawCircle(225f, 225f, 17f, fill(Color.WHITE))
+        c.drawCircle(225f, 225f, 22f, stroke((pal.primaryArc and 0x00FFFFFF) or 0xCC000000.toInt(), 4f))
+    }
+
+    /** Renders 450x450 transparent rotating electric plasma tendrils radiating from center orb! */
+    fun renderPlasmaAmbientBitmap(spec: KidsWatchFaceSpec): Bitmap {
+        val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val pal = plasmaPaletteFor(spec)
+        val rays = 7
+        for (i in 0 until rays) {
+            val baseAngle = (i * (360.0 / rays) + 14.0) * PI / 180.0
+            val len = 188f + (i % 3) * 10f
+            val ex = (225.0 + cos(baseAngle) * len).toFloat()
+            val ey = (225.0 + sin(baseAngle) * len).toFloat()
+            val col = when {
+                pal.rainbow -> rainbowArcColors[i % rainbowArcColors.size]
+                i % 2 == 0 -> pal.primaryArc
+                else -> pal.secondaryArc
+            }
+            drawCracklingBolt(c, 225f, 225f, ex, ey, col, seed = 100 + i * 37, thickness = 3.2f, branches = 2, impactFlare = true)
+        }
+        return bmp
+    }
+
+    /** Renders all 9 tap-triggered lightning animation frames (diagonal, cardinal, and center nova)! */
+    fun renderLightningBoltFrames(spec: KidsWatchFaceSpec): Map<String, ByteArray> {
+        val pal = plasmaPaletteFor(spec)
+        val out = LinkedHashMap<String, ByteArray>()
+
+        // 1. Diagonal bolts (225x225): shoot from bottom-right (225,225) = exact watch center toward top-left (36,36)
+        for (f in 1..3) {
+            val bmp = Bitmap.createBitmap(225, 225, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val col1 = if (pal.rainbow) rainbowArcColors[(f - 1) % rainbowArcColors.size] else pal.primaryArc
+            val col2 = if (pal.rainbow) rainbowArcColors[(f + 2) % rainbowArcColors.size] else pal.secondaryArc
+            drawCracklingBolt(c, 222f, 222f, 34f, 34f, col1, seed = f * 91 + 7, thickness = 6.2f, branches = 4, impactFlare = true)
+            drawCracklingBolt(c, 222f, 222f, 54f, 26f, col2, seed = f * 53 + 19, thickness = 4.0f, branches = 2, impactFlare = false)
+            out["bolt_d$f"] = toPng(bmp)
+            bmp.recycle()
+        }
+
+        // 2. Cardinal bolts (200x200): shoot from bottom-center (100,200) = exact watch center straight UP to (100,22)
+        for (f in 1..3) {
+            val bmp = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val col1 = if (pal.rainbow) rainbowArcColors[(f + 1) % rainbowArcColors.size] else pal.primaryArc
+            val col2 = if (pal.rainbow) rainbowArcColors[(f + 3) % rainbowArcColors.size] else pal.secondaryArc
+            drawCracklingBolt(c, 100f, 198f, 100f, 22f, col1, seed = f * 131 + 11, thickness = 6.4f, branches = 4, impactFlare = true)
+            drawCracklingBolt(c, 100f, 198f, 82f, 34f, col2, seed = f * 67 + 29, thickness = 3.8f, branches = 2, impactFlare = false)
+            out["bolt_c$f"] = toPng(bmp)
+            bmp.recycle()
+        }
+
+        // 3. Center Core Nova Burst (160x160): high-voltage starburst when tapping the center electrode!
+        for (f in 1..3) {
+            val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val flare = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    80f, 80f, 76f,
+                    intArrayOf(Color.WHITE, pal.primaryArc, (pal.secondaryArc and 0x00FFFFFF) or 0x66000000, 0x00000000),
+                    floatArrayOf(0f, 0.28f, 0.65f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            c.drawCircle(80f, 80f, 76f, flare)
+            for (r in 0 until 8) {
+                val a = (r * 45.0 + f * 15.0) * PI / 180.0
+                val ex = (80.0 + cos(a) * 72.0).toFloat()
+                val ey = (80.0 + sin(a) * 72.0).toFloat()
+                val col = if (pal.rainbow) rainbowArcColors[(r + f) % rainbowArcColors.size] else if (r % 2 == 0) pal.primaryArc else pal.secondaryArc
+                drawCracklingBolt(c, 80f, 80f, ex, ey, col, seed = f * 41 + r * 17, thickness = 4.4f, branches = 1, impactFlare = true)
+            }
+            out["bolt_o$f"] = toPng(bmp)
+            bmp.recycle()
+        }
+        return out
+    }
+
+    /** Live interactive fingertip lightning drawn straight from center (225,225) to finger (tx,ty)! */
+    fun drawLiveTouchLightning(
+        c: Canvas,
+        spec: KidsWatchFaceSpec,
+        tx: Float,
+        ty: Float,
+        intensity: Float,
+        timeMs: Long
+    ) {
+        if (intensity <= 0.02f) return
+        val pal = plasmaPaletteFor(spec)
+        val alphaInt = (intensity.coerceIn(0f, 1f) * 255f).toInt()
+        val seedBase = ((timeMs / 45L) % 10000L).toInt() // crackles at ~22 Hz!
+        val col1 = if (pal.rainbow) rainbowArcColors[seedBase % rainbowArcColors.size] else pal.primaryArc
+        val col2 = if (pal.rainbow) rainbowArcColors[(seedBase + 2) % rainbowArcColors.size] else pal.secondaryArc
+
+        c.saveLayerAlpha(0f, 0f, 450f, 450f, alphaInt)
+        val dist = kotlin.math.hypot((tx - 225f).toDouble(), (ty - 225f).toDouble()).toFloat()
+        if (dist < 38f) {
+            // Tapped the center plasma core -> 8-way electric starburst!
+            for (i in 0 until 8) {
+                val a = (i * 45.0 + (seedBase % 30)) * PI / 180.0
+                val ex = (225.0 + cos(a) * 145.0).toFloat()
+                val ey = (225.0 + sin(a) * 145.0).toFloat()
+                val col = if (pal.rainbow) rainbowArcColors[(i + seedBase) % rainbowArcColors.size] else if (i % 2 == 0) col1 else col2
+                drawCracklingBolt(c, 225f, 225f, ex, ey, col, seed = seedBase * 19 + i * 31, thickness = 5.2f, branches = 2, impactFlare = true)
+            }
+        } else {
+            // Twin high-voltage plasma bolts leaping from center electrode straight to your fingertip!
+            drawCracklingBolt(c, 225f, 225f, tx, ty, col1, seed = seedBase * 23 + 3, thickness = 6.5f, branches = 4, impactFlare = true)
+            drawCracklingBolt(c, 225f, 225f, tx, ty, col2, seed = seedBase * 37 + 17, thickness = 4.0f, branches = 2, impactFlare = false)
+            // Secondary plasma arc leaping out from the opposite rim for dramatic Tesla feel
+            val oppX = 225f - (tx - 225f) * 0.45f
+            val oppY = 225f - (ty - 225f) * 0.45f
+            drawCracklingBolt(c, 225f, 225f, oppX, oppY, col2, seed = seedBase * 13 + 7, thickness = 2.8f, branches = 1, impactFlare = false)
+        }
+        // Center electrode surge flash
+        val coreSurge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 225f, 44f, intArrayOf(Color.WHITE, col1, 0x00000000), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 225f, 44f, coreSurge)
+        c.restore()
+    }
+
+    /** Multi-pass glowing jagged lightning bolt renderer with branching forks & impact plasma flare. */
+    private fun drawCracklingBolt(
+        c: Canvas,
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        glowColor: Int,
+        seed: Int,
+        thickness: Float,
+        branches: Int,
+        impactFlare: Boolean
+    ) {
+        val rng = java.util.Random(seed.toLong())
+        val dx = x2 - x1
+        val dy = y2 - y1
+        val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+        val nx = -dy / dist
+        val ny = dx / dist
+        val steps = 8
+        val ptsX = FloatArray(steps + 1)
+        val ptsY = FloatArray(steps + 1)
+        ptsX[0] = x1; ptsY[0] = y1
+        ptsX[steps] = x2; ptsY[steps] = y2
+
+        val maxJitter = (dist * 0.14f).coerceIn(8f, 34f)
+        for (i in 1 until steps) {
+            val t = i.toFloat() / steps
+            val env = sin(t * PI).toFloat()
+            val offset = (rng.nextFloat() * 2f - 1f) * maxJitter * env
+            ptsX[i] = x1 + dx * t + nx * offset
+            ptsY[i] = y1 + dy * t + ny * offset
+        }
+
+        val mainPath = Path().apply {
+            moveTo(ptsX[0], ptsY[0])
+            for (i in 1..steps) lineTo(ptsX[i], ptsY[i])
+        }
+
+        // Triple-pass neon plasma glow: wide soft bloom -> bright colour bolt -> white-hot filament core
+        c.drawPath(mainPath, stroke((glowColor and 0x00FFFFFF) or 0x55000000, thickness * 3.6f))
+        c.drawPath(mainPath, stroke((glowColor and 0x00FFFFFF) or 0xCC000000.toInt(), thickness * 1.75f))
+        c.drawPath(mainPath, stroke(Color.WHITE, (thickness * 0.65f).coerceAtLeast(1.6f)))
+
+        // Forked lightning branches!
+        for (b in 0 until branches) {
+            val idx = 2 + rng.nextInt((steps - 3).coerceAtLeast(1))
+            val bx0 = ptsX[idx]
+            val by0 = ptsY[idx]
+            val side = if (b % 2 == 0) 1f else -1f
+            val bLen = dist * (0.20f + rng.nextFloat() * 0.18f)
+            val bx1 = bx0 + (dx / dist) * bLen * 0.65f + nx * side * bLen * 0.65f
+            val by1 = by0 + (dy / dist) * bLen * 0.65f + ny * side * bLen * 0.65f
+            val midX = (bx0 + bx1) * 0.5f + nx * (rng.nextFloat() - 0.5f) * 14f
+            val midY = (by0 + by1) * 0.5f + ny * (rng.nextFloat() - 0.5f) * 14f
+            val fork = Path().apply { moveTo(bx0, by0); lineTo(midX, midY); lineTo(bx1, by1) }
+            c.drawPath(fork, stroke((glowColor and 0x00FFFFFF) or 0x55000000, thickness * 2.1f))
+            c.drawPath(fork, stroke(glowColor, thickness * 0.95f))
+            c.drawPath(fork, stroke(Color.WHITE, (thickness * 0.35f).coerceAtLeast(1.1f)))
+        }
+
+        // Electrified plasma fingertip spark flare at impact point!
+        if (impactFlare) {
+            val flareR = (thickness * 4.5f).coerceIn(14f, 34f)
+            val fl = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    x2, y2, flareR,
+                    intArrayOf(Color.WHITE, (glowColor and 0x00FFFFFF) or 0xDD000000.toInt(), 0x00000000),
+                    floatArrayOf(0f, 0.40f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            c.drawCircle(x2, y2, flareR, fl)
         }
     }
 
@@ -2413,7 +2726,12 @@ object KidsArtworkRenderer {
         minute: Int,
         secondFloat: Float,
         selectedStickerUid: Long? = null,
-        selectedName: Boolean = false
+        selectedName: Boolean = false,
+        plasmaAmbientBmp: Bitmap? = null,
+        touchBoltX: Float? = null,
+        touchBoltY: Float? = null,
+        touchBoltIntensity: Float = 0f,
+        nowMs: Long = 0L
     ) {
         val clip = Path().apply { addCircle(225f, 225f, 225f, Path.Direction.CW) }
         canvas.save()
@@ -2425,12 +2743,31 @@ object KidsArtworkRenderer {
         } else {
             drawBackdrop(canvas, spec, null)
         }
+
+        val secMs = secondFloat * 1000f
+
+        // Dual-rotating live electric plasma tendrils matching WFF v2 on Watch8!
+        if (spec.backdrop.isPlasma && plasmaAmbientBmp != null && !plasmaAmbientBmp.isRecycled) {
+            val sc = 0.96f + abs(sin((secMs * 0.00314f).toDouble())).toFloat() * 0.08f
+            val p1 = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 235 }
+            canvas.save()
+            canvas.rotate(secMs * 0.012f, 225f, 225f)
+            canvas.scale(sc, sc, 225f, 225f)
+            canvas.drawBitmap(plasmaAmbientBmp, 0f, 0f, p1)
+            canvas.restore()
+
+            val p2 = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 185 }
+            canvas.save()
+            canvas.rotate(180f - secMs * 0.018f, 225f, 225f)
+            canvas.drawBitmap(plasmaAmbientBmp, 0f, 0f, p2)
+            canvas.restore()
+        }
+
         if ((spec.clockStyle != KidsClockStyle.BIG_DIGITAL || spec.stickManHeroEnabled) && dialBmp != null && !dialBmp.isRecycled) {
             canvas.drawBitmap(dialBmp, 0f, 0f, null)
         }
 
         // Draw animated stickers!
-        val secMs = secondFloat * 1000f
         spec.stickers.take(KidsWatchFaceSpec.MAX_STICKERS).forEachIndexed { idx, st ->
             val bmp = getStickerBitmap(st.kind, st.flipped)
             val sz = st.size.px.toFloat()
@@ -2606,6 +2943,11 @@ object KidsArtworkRenderer {
             }
         }
 
+        // Live Interactive Touch-Anywhere Plasma Lightning Bolt!
+        if ((spec.touchLightningEnabled || spec.backdrop.isPlasma) && touchBoltX != null && touchBoltY != null && touchBoltIntensity > 0.02f) {
+            drawLiveTouchLightning(canvas, spec, touchBoltX, touchBoltY, touchBoltIntensity, nowMs)
+        }
+
         canvas.restore()
     }
 
@@ -2634,9 +2976,19 @@ object KidsArtworkRenderer {
         val hourBmp = renderHourHandBitmap(spec)
         val minBmp = renderMinuteHandBitmap(spec)
         val secBmp = renderSecondHandBitmap(spec)
+        val plasmaBmp = if (spec.backdrop.isPlasma) renderPlasmaAmbientBitmap(spec) else null
 
         val previewBmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        drawLiveWatchFace(Canvas(previewBmp), spec, bgBmp, dialBmp, hour = 10, minute = 10, secondFloat = 0f)
+        drawLiveWatchFace(
+            Canvas(previewBmp),
+            spec,
+            bgBmp,
+            dialBmp,
+            hour = 10,
+            minute = 10,
+            secondFloat = 0f,
+            plasmaAmbientBmp = plasmaBmp
+        )
 
         val transparent1x1 = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).let {
             val out = toPng(it); it.recycle(); out
@@ -2650,6 +3002,13 @@ object KidsArtworkRenderer {
             }
         }
 
+        val plasmaAmbientPng = if (plasmaBmp != null) toPng(plasmaBmp) else transparent1x1
+        val boltPngs = if (spec.touchLightningEnabled || spec.backdrop.isPlasma) {
+            renderLightningBoltFrames(spec)
+        } else {
+            KidsWffXmlGenerator.LIGHTNING_BOLT_RESOURCES.associateWith { transparent1x1 }
+        }
+
         val assets = KidsWatchFaceApkBuilder.RenderedKidsAssets(
             previewPng = toPng(previewBmp),
             backdropPng = toPng(bgBmp),
@@ -2657,9 +3016,11 @@ object KidsArtworkRenderer {
             handHourPng = toPng(hourBmp),
             handMinutePng = toPng(minBmp),
             handSecondPng = toPng(secBmp),
-            stickerSlotPngs = stickerPngs
+            stickerSlotPngs = stickerPngs,
+            plasmaAmbientPng = plasmaAmbientPng,
+            lightningBoltPngs = boltPngs
         )
-        photo?.recycle(); bgBmp.recycle(); dialBmp.recycle()
+        photo?.recycle(); bgBmp.recycle(); dialBmp.recycle(); plasmaBmp?.recycle()
         hourBmp.recycle(); minBmp.recycle(); secBmp.recycle(); previewBmp.recycle()
         return assets
     }
@@ -2668,10 +3029,11 @@ object KidsArtworkRenderer {
         val photo = loadPhotoBitmap(spec.customPhotoPath)
         val bgBmp = renderBackdropBitmap(spec, photo)
         val dialBmp = renderDialOverlayBitmap(spec)
+        val plasmaBmp = if (spec.backdrop.isPlasma) renderPlasmaAmbientBitmap(spec) else null
         val full = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        drawLiveWatchFace(Canvas(full), spec, bgBmp, dialBmp, hour = 10, minute = 10, secondFloat = 0f)
+        drawLiveWatchFace(Canvas(full), spec, bgBmp, dialBmp, hour = 10, minute = 10, secondFloat = 0f, plasmaAmbientBmp = plasmaBmp)
         val scaled = Bitmap.createScaledBitmap(full, sizePx, sizePx, true)
-        photo?.recycle(); bgBmp.recycle(); dialBmp.recycle(); full.recycle()
+        photo?.recycle(); bgBmp.recycle(); dialBmp.recycle(); plasmaBmp?.recycle(); full.recycle()
         return scaled
     }
 

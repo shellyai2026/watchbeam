@@ -38,8 +38,15 @@ class KidsWatchCanvasView @JvmOverloads constructor(
     private var cachedPhoto: Bitmap? = null
     private var cachedBackdrop: Bitmap? = null
     private var cachedDial: Bitmap? = null
+    private var cachedPlasmaAmbient: Bitmap? = null
     private var cachedBackdropKey: String = ""
     private var cachedDialKey: String = ""
+    private var cachedPlasmaKey: String = ""
+
+    private var touchBoltX: Float? = null
+    private var touchBoltY: Float? = null
+    private var touchBoltHeld: Boolean = false
+    private var touchBoltReleaseMs: Long = 0L
 
     private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -83,6 +90,17 @@ class KidsWatchCanvasView @JvmOverloads constructor(
             cachedDial = KidsArtworkRenderer.renderDialOverlayBitmap(newSpec)
             cachedDialKey = dialKey
         }
+
+        val plasmaKey = if (newSpec.backdrop.isPlasma) newSpec.backdrop.name else "NONE"
+        if (plasmaKey != cachedPlasmaKey) {
+            cachedPlasmaAmbient?.recycle()
+            cachedPlasmaAmbient = if (newSpec.backdrop.isPlasma) {
+                KidsArtworkRenderer.renderPlasmaAmbientBitmap(newSpec)
+            } else {
+                null
+            }
+            cachedPlasmaKey = plasmaKey
+        }
         invalidate()
     }
 
@@ -124,20 +142,22 @@ class KidsWatchCanvasView @JvmOverloads constructor(
         val left = (width - drawDiameter) / 2f
         val top = (height - drawDiameter) / 2f
 
-        fun toCanvas450(tx: Float, ty: Float): Pair<Float, Float> {
+        fun toCanvas450(tx: Float, ty: Float, clampRadius: Float = 182f): Pair<Float, Float> {
             var cx450 = (tx - left) / scale
             var cy450 = (ty - top) / scale
             val dx = cx450 - 225f
             val dy = cy450 - 225f
             val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            if (dist > 182f && dist > 0.01f) {
-                cx450 = 225f + dx * (182f / dist)
-                cy450 = 225f + dy * (182f / dist)
+            if (dist > clampRadius && dist > 0.01f) {
+                cx450 = 225f + dx * (clampRadius / dist)
+                cy450 = 225f + dy * (clampRadius / dist)
             }
             return cx450 to cy450
         }
 
-        val (cx450, cy450) = toCanvas450(event.x, event.y)
+        val (cx450, cy450) = toCanvas450(event.x, event.y, clampRadius = 182f)
+        val (boltX, boltY) = toCanvas450(event.x, event.y, clampRadius = 212f)
+        val lightningActive = spec.touchLightningEnabled || spec.backdrop.isPlasma
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -183,6 +203,16 @@ class KidsWatchCanvasView @JvmOverloads constructor(
                         onStickerSelected?.invoke(null)
                         invalidate()
                     }
+                    // 3. Touch anywhere on the watch screen -> LIVE CRACKLING LIGHTNING!
+                    if (lightningActive) {
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        touchBoltX = boltX
+                        touchBoltY = boltY
+                        touchBoltHeld = true
+                        touchBoltReleaseMs = 0L
+                        invalidate()
+                        return true
+                    }
                     return false
                 }
             }
@@ -199,12 +229,17 @@ class KidsWatchCanvasView @JvmOverloads constructor(
                     spec = spec.copy(
                         stickers = spec.stickers.map { st ->
                             if (st.uid == uid) {
-                                // If dragging an orbiting sticker, gently keep it where finger puts it!
                                 val nextMotion = if (st.motion == KidsStickerMotion.ORBIT_RIM) KidsStickerMotion.BOUNCE else st.motion
                                 st.copy(xRatio = xr, yRatio = yr, motion = nextMotion)
                             } else st
                         }
                     )
+                    invalidate()
+                    return true
+                }
+                if (touchBoltHeld && lightningActive) {
+                    touchBoltX = boltX
+                    touchBoltY = boltY
                     invalidate()
                     return true
                 }
@@ -224,6 +259,13 @@ class KidsWatchCanvasView @JvmOverloads constructor(
                     draggingStickerUid = null
                     parent?.requestDisallowInterceptTouchEvent(false)
                     onStickerMoved?.invoke(uid, xr, yr)
+                    invalidate()
+                    return true
+                }
+                if (touchBoltHeld) {
+                    touchBoltHeld = false
+                    touchBoltReleaseMs = System.currentTimeMillis()
+                    parent?.requestDisallowInterceptTouchEvent(false)
                     invalidate()
                     return true
                 }
@@ -266,6 +308,15 @@ class KidsWatchCanvasView @JvmOverloads constructor(
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val minute = cal.get(Calendar.MINUTE)
         val secFloat = cal.get(Calendar.SECOND) + cal.get(Calendar.MILLISECOND) / 1000f
+        val nowMs = System.currentTimeMillis()
+        val boltIntensity = when {
+            touchBoltHeld -> 1f
+            touchBoltReleaseMs > 0L -> {
+                val elapsed = (nowMs - touchBoltReleaseMs).coerceAtLeast(0L)
+                if (elapsed < 420L) 1f - (elapsed / 420f) else 0f
+            }
+            else -> 0f
+        }
 
         KidsArtworkRenderer.drawLiveWatchFace(
             canvas = canvas,
@@ -276,7 +327,12 @@ class KidsWatchCanvasView @JvmOverloads constructor(
             minute = minute,
             secondFloat = secFloat,
             selectedStickerUid = selectedStickerUid,
-            selectedName = draggingName
+            selectedName = draggingName,
+            plasmaAmbientBmp = cachedPlasmaAmbient,
+            touchBoltX = touchBoltX,
+            touchBoltY = touchBoltY,
+            touchBoltIntensity = boltIntensity,
+            nowMs = nowMs
         )
         canvas.restore()
 

@@ -27,7 +27,9 @@ object KidsWatchFaceApkBuilder {
         val handHourPng: ByteArray,
         val handMinutePng: ByteArray,
         val handSecondPng: ByteArray,
-        val stickerSlotPngs: List<ByteArray> // exactly 6 entries matching STICKER_SLOT_RESOURCES
+        val stickerSlotPngs: List<ByteArray>, // exactly 6 entries matching STICKER_SLOT_RESOURCES
+        val plasmaAmbientPng: ByteArray = ByteArray(0),
+        val lightningBoltPngs: Map<String, ByteArray> = emptyMap()
     )
 
     fun buildAndSign(
@@ -76,6 +78,7 @@ object KidsWatchFaceApkBuilder {
         val watchFaceXmlBytes = KidsWffXmlGenerator.generate(spec).toByteArray(Charsets.UTF_8)
         val unsignedApk = File(workDir, "kids_unsigned_${spec.id}.apk")
 
+        val fallback1x1 = templateEntries["res/drawable-nodpi-v4/plasma_ambient.png"] ?: assets.backdropPng
         val entries = linkedMapOf(
             "AndroidManifest.xml" to patchedManifest,
             "res/raw/watchface.xml" to watchFaceXmlBytes,
@@ -85,10 +88,17 @@ object KidsWatchFaceApkBuilder {
             "res/drawable-nodpi-v4/dial_overlay.png" to assets.dialOverlayPng,
             "res/drawable-nodpi-v4/hand_hour.png" to assets.handHourPng,
             "res/drawable-nodpi-v4/hand_minute.png" to assets.handMinutePng,
-            "res/drawable-nodpi-v4/hand_second.png" to assets.handSecondPng
+            "res/drawable-nodpi-v4/hand_second.png" to assets.handSecondPng,
+            "res/drawable-nodpi-v4/plasma_ambient.png" to (assets.plasmaAmbientPng.takeIf { it.isNotEmpty() } ?: fallback1x1)
         )
         KidsWffXmlGenerator.STICKER_SLOT_RESOURCES.forEachIndexed { idx, resName ->
             entries["res/drawable-nodpi-v4/$resName.png"] = assets.stickerSlotPngs[idx]
+        }
+        KidsWffXmlGenerator.LIGHTNING_BOLT_RESOURCES.forEach { resName ->
+            val pngBytes = assets.lightningBoltPngs[resName]?.takeIf { it.isNotEmpty() }
+                ?: templateEntries["res/drawable-nodpi-v4/$resName.png"]
+                ?: fallback1x1
+            entries["res/drawable-nodpi-v4/$resName.png"] = pngBytes
         }
 
         writeAlignedUnsignedApk(

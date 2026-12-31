@@ -194,6 +194,7 @@
     hr: 74,
     gyroX: 0,
     gyroY: 0,
+    tapAnims: new Map(),
   };
 
   function validateWffXml(doc, drawables, hasDex) {
@@ -455,6 +456,38 @@
       const imgEl = getDirect(el, "Image")[0];
       const img = imgEl ? state.drawables.get(imgEl.getAttribute("resource")) : null;
       if (img) g2d.drawImage(img, props.x, props.y, props.width, props.height);
+    } else if (tag === "PartAnimatedImage") {
+      const ctrl = getDirect(el, "AnimationController")[0];
+      const seq = getDirect(el, "SequenceImages")[0];
+      if (seq) {
+        const frames = getDirect(seq, "Image");
+        const fps = Math.max(1, Number(seq.getAttribute("frameRate") || 15));
+        const playTrigger = (ctrl && ctrl.getAttribute("play") || "").toUpperCase();
+        const beforePlay = (ctrl && ctrl.getAttribute("beforePlaying") || "DO_NOTHING").toUpperCase();
+        const afterPlay = (ctrl && ctrl.getAttribute("afterPlaying") || "DO_NOTHING").toUpperCase();
+        const animKey = el.getAttribute("name") || `${props.x}_${props.y}_${props.width}_${props.height}`;
+        const startMs = state.tapAnims ? state.tapAnims.get(animKey) : null;
+        let frameIdx = -1;
+        if (startMs != null) {
+          const elapsedSec = (performance.now() - startMs) / 1000;
+          const idx = Math.floor(elapsedSec * fps);
+          if (idx >= 0 && idx < frames.length) {
+            frameIdx = idx;
+          } else if (afterPlay === "FIRST_FRAME") {
+            frameIdx = 0;
+          } else if (afterPlay !== "HIDE") {
+            frameIdx = frames.length - 1;
+          }
+        } else if (!playTrigger.includes("TAP")) {
+          frameIdx = Math.floor((performance.now() / 1000) * fps) % Math.max(1, frames.length);
+        } else if (beforePlay === "FIRST_FRAME") {
+          frameIdx = 0;
+        }
+        if (frameIdx >= 0 && frames[frameIdx]) {
+          const img = state.drawables.get(frames[frameIdx].getAttribute("resource"));
+          if (img) g2d.drawImage(img, props.x, props.y, props.width, props.height);
+        }
+      }
     } else if (tag === "PartDraw") {
       g2d.translate(props.x, props.y);
       for (const sh of Array.from(el.children)) {
@@ -784,6 +817,30 @@
   };
   document.getElementById("slGyroX").oninput = updGyro;
   document.getElementById("slGyroY").oninput = updGyro;
+
+  // Trigger native WFF v2 <PartAnimatedImage><AnimationController play="TAP"> zones!
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (!state.scene || state.ambient) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = ((ev.clientX - rect.left) / rect.width) * state.width;
+    const y = ((ev.clientY - rect.top) / rect.height) * state.height;
+    const animNodes = Array.from(state.scene.querySelectorAll("PartAnimatedImage"));
+    for (let i = animNodes.length - 1; i >= 0; i--) {
+      const el = animNodes[i];
+      const ctrl = Array.from(el.children).find(c => c.tagName === "AnimationController");
+      if (!ctrl || !(ctrl.getAttribute("play") || "").toUpperCase().includes("TAP")) continue;
+      const nx = Number(el.getAttribute("x") || 0);
+      const ny = Number(el.getAttribute("y") || 0);
+      const nw = Number(el.getAttribute("width") || 0);
+      const nh = Number(el.getAttribute("height") || 0);
+      if (x >= nx && x <= nx + nw && y >= ny && y <= ny + nh) {
+        const key = el.getAttribute("name") || `${nx}_${ny}_${nw}_${nh}`;
+        state.tapAnims.set(key, performance.now());
+        break;
+      }
+    }
+  });
 
   // Signal native side that page DOM & callbacks are ready
   if (window.AndroidBridge && window.AndroidBridge.onRunnerReady) {

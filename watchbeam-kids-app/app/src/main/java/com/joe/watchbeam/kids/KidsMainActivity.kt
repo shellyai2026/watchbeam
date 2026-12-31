@@ -111,6 +111,7 @@ class KidsMainActivity : AppCompatActivity() {
 
         setupMainTabs()
         setupStickManControls()
+        setupPlasmaControls()
         setupStickerCategoryChips()
         setupSelectedStickerBar()
         setupClockAndNameControls()
@@ -164,7 +165,8 @@ class KidsMainActivity : AppCompatActivity() {
         try {
             b.kidsWatchCanvas.setSpec(spec, selectedStickerUid)
             b.tvKidsFaceTitle.text = spec.name
-            b.tvKidsStickerCount.text = "${spec.stickers.size} / ${KidsWatchFaceSpec.MAX_STICKERS} stickers · Drag on watch!"
+            val lightningHint = if (spec.touchLightningEnabled || spec.backdrop.isPlasma) " · Touch watch = Lightning!" else " · Drag on watch!"
+            b.tvKidsStickerCount.text = "${spec.stickers.size} / ${KidsWatchFaceSpec.MAX_STICKERS} stickers$lightningHint"
             if (b.etKidsFaceTitle.text?.toString() != spec.name) {
                 b.etKidsFaceTitle.setText(spec.name)
             }
@@ -176,6 +178,13 @@ class KidsMainActivity : AppCompatActivity() {
             selectChipByTag(b.chipGroupStickManRide, spec.stickManRide)
             selectChipByTag(b.chipGroupStickManCap, spec.stickManCap)
             b.btnStickManAnalogDigital.text = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) "Switch to Analog" else "Switch to Digital"
+
+            if (spec.backdrop.isPlasma) {
+                selectChipByTag(b.chipGroupPlasmaColors, spec.backdrop)
+            } else {
+                b.chipGroupPlasmaColors.clearCheck()
+            }
+            b.switchTouchLightning.isChecked = spec.touchLightningEnabled || spec.backdrop.isPlasma
 
             selectChipByTag(b.chipGroupKidsNameSize, spec.nameSize)
             selectChipByTag(b.chipGroupKidsNameColor, spec.nameColorHex.uppercase())
@@ -483,7 +492,13 @@ class KidsMainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val previews = withContext(Dispatchers.Default) {
                 scenes.map { bg ->
-                    val mini = KidsArtworkRenderer.renderBackdropBitmap(KidsWatchFaceSpec(backdrop = bg))
+                    val miniSpec = KidsWatchFaceSpec(backdrop = bg)
+                    val mini = KidsArtworkRenderer.renderBackdropBitmap(miniSpec)
+                    if (bg.isPlasma) {
+                        val tendrils = KidsArtworkRenderer.renderPlasmaAmbientBitmap(miniSpec)
+                        android.graphics.Canvas(mini).drawBitmap(tendrils, 0f, 0f, null)
+                        tendrils.recycle()
+                    }
                     val thumb = android.graphics.Bitmap.createScaledBitmap(mini, 120, 120, true)
                     mini.recycle()
                     bg to thumb
@@ -512,9 +527,23 @@ class KidsMainActivity : AppCompatActivity() {
                             bg.isLight -> "#111827"
                             else -> "#FFFFFF"
                         }
-                        updateSpec(spec.copy(backdrop = bg, timeColorHex = smartTimeColor), pushUndo = true)
+                        val nextLightning = if (bg.isPlasma) true else spec.touchLightningEnabled
+                        val nextBoltCol = if (bg.isPlasma) bg.accentHex else spec.lightningColorHex
+                        updateSpec(
+                            spec.copy(
+                                backdrop = bg,
+                                timeColorHex = smartTimeColor,
+                                touchLightningEnabled = nextLightning,
+                                lightningColorHex = nextBoltCol
+                            ),
+                            pushUndo = true
+                        )
                         renderScenesGrid()
-                        showStatus("Scene changed to ${bg.label}!", isError = false)
+                        showStatus(
+                            if (bg.isPlasma) "${bg.label} active! Touch or drag ANYWHERE on the watch for lightning!"
+                            else "Scene changed to ${bg.label}!",
+                            isError = false
+                        )
                     }
                 }
                 val inner = LinearLayout(this@KidsMainActivity).apply {
@@ -543,6 +572,51 @@ class KidsMainActivity : AppCompatActivity() {
                 card.addView(inner)
                 grid.addView(card)
             }
+        }
+    }
+
+    private fun setupPlasmaControls() {
+        val plasmaBackdrops = KidsBackdrop.entries.filter { it.isPlasma }
+        b.chipGroupPlasmaColors.removeAllViews()
+        plasmaBackdrops.forEach { bg ->
+            val chip = Chip(this).apply {
+                text = bg.label
+                tag = bg
+                isCheckable = true
+                chipStrokeWidth = 3.5f
+                chipStrokeColor = ColorStateList.valueOf(Color.parseColor(bg.accentHex))
+                setOnClickListener {
+                    if (suppressUi) return@setOnClickListener
+                    val next = KidsWatchFaceSpec.plasmaPreset(bg, existingName = spec.customName).copy(
+                        clockStyle = if (spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG) KidsClockStyle.BIG_DIGITAL else spec.clockStyle,
+                        stickers = spec.stickers,
+                        stickManHeroEnabled = spec.stickManHeroEnabled,
+                        stickManOutfit = spec.stickManOutfit,
+                        stickManRide = spec.stickManRide,
+                        stickManCap = spec.stickManCap
+                    )
+                    updateSpec(next, pushUndo = true)
+                    renderScenesGrid()
+                    showStatus("${bg.label} ready! Touch or drag ANYWHERE on the watch to shoot lightning!", isError = false)
+                }
+            }
+            b.chipGroupPlasmaColors.addView(chip)
+        }
+
+        b.switchTouchLightning.setOnCheckedChangeListener { _, checked ->
+            if (suppressUi) return@setOnCheckedChangeListener
+            updateSpec(
+                spec.copy(
+                    touchLightningEnabled = checked,
+                    lightningColorHex = spec.backdrop.accentHex
+                ),
+                pushUndo = true
+            )
+            showStatus(
+                if (checked) "Touch Lightning ON! Tap or drag anywhere on the watch screen (works on Watch8 too!)"
+                else "Touch Lightning turned off.",
+                isError = false
+            )
         }
     }
 
@@ -657,6 +731,17 @@ class KidsMainActivity : AppCompatActivity() {
             updateSpec(blank, pushUndo = true, selectedUid = null)
             renderScenesGrid()
             showStatus("Started a new blank canvas! Drop stickers below or pick Blank White in Scenes (Undo anytime).", isError = false)
+        }
+
+        b.btnKidsPlasma.setOnClickListener {
+            val plasmas = KidsBackdrop.entries.filter { it.isPlasma }
+            val nextIdx = if (spec.backdrop.isPlasma) (plasmas.indexOf(spec.backdrop) + 1) % plasmas.size else 0
+            val nextBg = plasmas[nextIdx]
+            val plasmaSpec = KidsWatchFaceSpec.plasmaPreset(nextBg, existingName = spec.customName)
+            updateSpec(plasmaSpec, pushUndo = true, selectedUid = null)
+            renderScenesGrid()
+            b.tabKidsMode.getTabAt(2)?.select()
+            showStatus("${nextBg.label}! Touch or drag ANYWHERE on the watch to shoot lightning! Tap Plasma again for next colour.", isError = false)
         }
 
         b.btnKidsUndo.setOnClickListener {

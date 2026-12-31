@@ -142,6 +142,14 @@ class KidsWatchFaceEndToEndTest {
                 stickManOutfit = StickManOutfit.GAMER_JACKET,
                 stickManRide = StickManRide.HOVERBOARD,
                 stickManCap = StickManCap.BLACK_NEON
+            ),
+            KidsWatchFaceSpec.plasmaPreset(KidsBackdrop.PLASMA_BLUE, "Gomesy61"),
+            KidsWatchFaceSpec.plasmaPreset(KidsBackdrop.PLASMA_RAINBOW, "Zapper").copy(
+                id = "plasma_rainbow_stick",
+                clockStyle = KidsClockStyle.HYBRID,
+                stickManHeroEnabled = true,
+                stickManOutfit = StickManOutfit.SUPERHERO,
+                stickManRide = StickManRide.HOVERBOARD
             )
         )
 
@@ -178,6 +186,13 @@ class KidsWatchFaceEndToEndTest {
                 if (spec.stickManHeroEnabled) {
                     assertTrue("Center StickMan requires dial_overlay in XML", xml.contains("resource=\"dial_overlay\""))
                 }
+                if (spec.backdrop.isPlasma || spec.touchLightningEnabled) {
+                    assertTrue("Touch lightning requires PartAnimatedImage TAP zones", xml.contains("play=\"TAP\""))
+                    assertTrue("Touch lightning requires bolt_d1 frames", xml.contains("resource=\"bolt_d1\""))
+                }
+                if (spec.backdrop.isPlasma) {
+                    assertTrue("Plasma backdrop requires plasma_ambient tendrils", xml.contains("resource=\"plasma_ambient\""))
+                }
                 if (spec.customName.isNotBlank()) {
                     assertTrue("Custom name should appear in XML", xml.contains(spec.customName))
                 }
@@ -204,7 +219,7 @@ class KidsWatchFaceEndToEndTest {
 
     @Test
     fun toyboxStoreSerializesAndRestoresAllStickersAndSettings() {
-        val original = KidsWatchFaceSpec.stickManClassic("Gomesy61").copy(
+        val original = KidsWatchFaceSpec.plasmaPreset(KidsBackdrop.PLASMA_PURPLE, "Gomesy61").copy(
             nameSize = KidsTextSize.XL,
             nameColorHex = "#1D4ED8",
             nameXRatio = 0.42f,
@@ -213,6 +228,8 @@ class KidsWatchFaceEndToEndTest {
             stickManOutfit = StickManOutfit.SUPERHERO,
             stickManRide = StickManRide.ROLLER_BLADES,
             stickManCap = StickManCap.BLACK_NEON,
+            touchLightningEnabled = true,
+            lightningColorHex = "#C084FC",
             stickers = listOf(
                 KidsPlacedSticker(99L, KidsStickerKind.STICKMAN_SCOOTER, 0.25f, 0.35f, KidsStickerSize.SMALL, KidsStickerMotion.ZOOM_ACROSS)
             )
@@ -228,6 +245,9 @@ class KidsWatchFaceEndToEndTest {
         assertEquals(StickManOutfit.SUPERHERO, r.stickManOutfit)
         assertEquals(StickManRide.ROLLER_BLADES, r.stickManRide)
         assertEquals(StickManCap.BLACK_NEON, r.stickManCap)
+        assertEquals(true, r.touchLightningEnabled)
+        assertEquals("#C084FC", r.lightningColorHex)
+        assertEquals(KidsBackdrop.PLASMA_PURPLE, r.backdrop)
         assertEquals(original.stickers.size, r.stickers.size)
         assertEquals(original.stickers.first().kind, r.stickers.first().kind)
     }

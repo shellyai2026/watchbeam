@@ -19,6 +19,12 @@ object KidsWffXmlGenerator {
         "part_fx"
     )
 
+    val LIGHTNING_BOLT_RESOURCES = listOf(
+        "bolt_d1", "bolt_d2", "bolt_d3",
+        "bolt_c1", "bolt_c2", "bolt_c3",
+        "bolt_o1", "bolt_o2", "bolt_o3"
+    )
+
     fun generate(spec: KidsWatchFaceSpec): String {
         val timeArgb = toArgb(spec.timeColorHex, "#FFFFFFFF")
         val accentArgb = toArgb(spec.backdrop.accentHex, "#FF38BDF8")
@@ -33,11 +39,31 @@ object KidsWffXmlGenerator {
             appendLine()
             appendLine("""    <Scene backgroundColor="#FF000000">""")
 
-            // 1. Illustrated Scene / Photo Background
+            // 1. Illustrated Scene / Plasma Orb / Photo Background
             appendLine("""        <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
             appendLine("""            <Variant mode="AMBIENT" target="alpha" value="40" />""")
             appendLine("""            <Image resource="custom_bg" />""")
             appendLine("""        </PartImage>""")
+
+            // 1b. Live 60 FPS Dual-Rotating Electric Plasma Tendrils (for all Plasma watch faces!)
+            if (spec.backdrop.isPlasma) {
+                appendLine("""        <Group name="plasma_spin_cw" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" alpha="235">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="0" />""")
+                appendLine("""            <Transform target="angle" value="[SECOND_MILLISECOND] * 0.012" />""")
+                appendLine("""            <Transform target="scaleX" value="0.96 + abs(sin([SECOND_MILLISECOND] * 0.00314)) * 0.08" />""")
+                appendLine("""            <Transform target="scaleY" value="0.96 + abs(sin([SECOND_MILLISECOND] * 0.00314)) * 0.08" />""")
+                appendLine("""            <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
+                appendLine("""                <Image resource="plasma_ambient" />""")
+                appendLine("""            </PartImage>""")
+                appendLine("""        </Group>""")
+                appendLine("""        <Group name="plasma_spin_ccw" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" alpha="185">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="0" />""")
+                appendLine("""            <Transform target="angle" value="180 - ([SECOND_MILLISECOND] * 0.018)" />""")
+                appendLine("""            <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
+                appendLine("""                <Image resource="plasma_ambient" />""")
+                appendLine("""            </PartImage>""")
+                appendLine("""        </Group>""")
+            }
 
             // 2. Dial Numbers / Ring / Center Hero StickMan Overlay
             if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL || spec.stickManHeroEnabled) {
@@ -187,9 +213,46 @@ object KidsWffXmlGenerator {
                 appendLine("""        </PartText>""")
             }
 
+            // 8. 9-Zone Interactive Touch-Anywhere Plasma Lightning (native Wear OS WFF v2 TAP!)
+            if (spec.touchLightningEnabled || spec.backdrop.isPlasma) {
+                appendTouchLightningZones(this)
+            }
+
             appendLine("""    </Scene>""")
             appendLine("""</WatchFace>""")
         }
+    }
+
+    private fun appendTouchLightningZones(sb: StringBuilder) {
+        fun addZone(name: String, x: Int, y: Int, w: Int, h: Int, angle: Int, f1: String, f2: String, f3: String) {
+            sb.appendLine("""        <PartAnimatedImage name="$name" x="$x" y="$y" width="$w" height="$h" pivotX="0.5" pivotY="0.5" angle="$angle" alpha="255">""")
+            sb.appendLine("""            <Variant mode="AMBIENT" target="alpha" value="0" />""")
+            sb.appendLine("""            <AnimationController play="TAP" beforePlaying="HIDE" afterPlaying="HIDE" repeat="FALSE" loopCount="1" />""")
+            sb.appendLine("""            <SequenceImages frameRate="15" loopCount="1">""")
+            sb.appendLine("""                <Image resource="$f1" />""")
+            sb.appendLine("""                <Image resource="$f2" />""")
+            sb.appendLine("""                <Image resource="$f3" />""")
+            sb.appendLine("""                <Image resource="$f2" />""")
+            sb.appendLine("""                <Image resource="$f1" />""")
+            sb.appendLine("""                <Image resource="$f3" />""")
+            sb.appendLine("""            </SequenceImages>""")
+            sb.appendLine("""        </PartAnimatedImage>""")
+        }
+
+        // Layer 1: 4 full corner quadrants (225x225 each, meeting at exact watch center 225,225)
+        addZone("bolt_nw", 0, 0, 225, 225, 0, "bolt_d1", "bolt_d2", "bolt_d3")
+        addZone("bolt_ne", 225, 0, 225, 225, 90, "bolt_d1", "bolt_d2", "bolt_d3")
+        addZone("bolt_se", 225, 225, 225, 225, 180, "bolt_d1", "bolt_d2", "bolt_d3")
+        addZone("bolt_sw", 0, 225, 225, 225, 270, "bolt_d1", "bolt_d2", "bolt_d3")
+
+        // Layer 2: 4 cardinal zones (N, E, S, W — touching exact watch center 225,225)
+        addZone("bolt_n", 125, 25, 200, 200, 0, "bolt_c1", "bolt_c2", "bolt_c3")
+        addZone("bolt_e", 225, 125, 200, 200, 90, "bolt_c1", "bolt_c2", "bolt_c3")
+        addZone("bolt_s", 125, 225, 200, 200, 180, "bolt_c1", "bolt_c2", "bolt_c3")
+        addZone("bolt_w", 25, 125, 200, 200, 270, "bolt_c1", "bolt_c2", "bolt_c3")
+
+        // Layer 3: Center Plasma Core Starburst (160x160 centered at 225,225)
+        addZone("bolt_center", 145, 145, 160, 160, 0, "bolt_o1", "bolt_o2", "bolt_o3")
     }
 
     private fun appendAnimatedSticker(

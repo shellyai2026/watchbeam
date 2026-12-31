@@ -182,6 +182,12 @@ enum class StickManCap(val label: String, val capHex: String, val backwards: Boo
 }
 
 enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: Boolean) {
+    PLASMA_BLUE("Blue Plasma", "#38BDF8", false),
+    PLASMA_PURPLE("Purple Plasma", "#C084FC", false),
+    PLASMA_RED("Red Plasma", "#F87171", false),
+    PLASMA_GREEN("Green Plasma", "#4ADE80", false),
+    PLASMA_GOLD("Gold Plasma", "#FACC15", false),
+    PLASMA_RAINBOW("Rainbow Plasma", "#EC4899", false),
     VINTAGE_CREAM("Vintage Analog", "#DC2626", true),
     CLASSIC_SLATE("Slate Analog", "#F59E0B", false),
     RETRO_DIGITAL("Retro Digital", "#22C55E", false),
@@ -206,7 +212,11 @@ enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: B
     RAINBOW_SKY("Rainbow Sky", "#EC4899", true),
     NIGHT_STARS("Starry Night", "#A78BFA", false),
     CONSTRUCTION("Builders", "#F59E0B", true),
-    CUSTOM_PHOTO("My Photo", "#38BDF8", false)
+    CUSTOM_PHOTO("My Photo", "#38BDF8", false);
+
+    val isPlasma: Boolean
+        get() = this == PLASMA_BLUE || this == PLASMA_PURPLE || this == PLASMA_RED ||
+            this == PLASMA_GREEN || this == PLASMA_GOLD || this == PLASMA_RAINBOW
 }
 
 enum class KidsClockStyle(val label: String) {
@@ -255,6 +265,8 @@ data class KidsWatchFaceSpec(
     val stickManOutfit: StickManOutfit = StickManOutfit.CLASSIC,
     val stickManRide: StickManRide = StickManRide.CARTOON_SHOES,
     val stickManCap: StickManCap = StickManCap.RED_CAP,
+    val touchLightningEnabled: Boolean = false,
+    val lightningColorHex: String = "#38BDF8",
     val stickers: List<KidsPlacedSticker> = emptyList()
 ) {
     val packageName: String
@@ -330,11 +342,49 @@ data class KidsWatchFaceSpec(
             stickers = emptyList()
         )
 
+        fun plasmaPreset(backdrop: KidsBackdrop = KidsBackdrop.PLASMA_BLUE, existingName: String = ""): KidsWatchFaceSpec {
+            val chosen = if (backdrop.isPlasma) backdrop else KidsBackdrop.PLASMA_BLUE
+            return KidsWatchFaceSpec(
+                id = idFromName(chosen.label),
+                name = chosen.label,
+                backdrop = chosen,
+                clockStyle = KidsClockStyle.BIG_DIGITAL,
+                use24Hour = true,
+                timeColorHex = "#FFFFFF",
+                showDate = true,
+                showBattery = true,
+                showSteps = true,
+                customName = existingName.take(MAX_NAME_LENGTH),
+                nameColorHex = chosen.accentHex,
+                nameSize = KidsTextSize.MEDIUM,
+                nameXRatio = 0.50f,
+                nameYRatio = 0.85f,
+                stickManHeroEnabled = false,
+                touchLightningEnabled = true,
+                lightningColorHex = chosen.accentHex,
+                stickers = emptyList()
+            )
+        }
+
         fun starterScene(): KidsWatchFaceSpec = stickManClassic()
 
         fun randomSurprise(existingName: String = "", rng: Random = Random()): KidsWatchFaceSpec {
-            // 35% chance to build a fun customized Center StickMan watch face!
-            if (rng.nextInt(100) < 35) {
+            val roll = rng.nextInt(100)
+            // 25% chance to create a crackling coloured Plasma Ball watch face!
+            if (roll < 25) {
+                val plasmas = listOf(
+                    KidsBackdrop.PLASMA_BLUE, KidsBackdrop.PLASMA_PURPLE, KidsBackdrop.PLASMA_RED,
+                    KidsBackdrop.PLASMA_GREEN, KidsBackdrop.PLASMA_GOLD, KidsBackdrop.PLASMA_RAINBOW
+                )
+                val bg = plasmas[rng.nextInt(plasmas.size)]
+                val clock = if (rng.nextBoolean()) KidsClockStyle.BIG_DIGITAL else KidsClockStyle.HYBRID
+                return plasmaPreset(bg, existingName).copy(
+                    id = idFromName("${bg.label}${10 + rng.nextInt(89)}"),
+                    clockStyle = clock
+                )
+            }
+            // 30% chance to build a fun customized Center StickMan watch face!
+            if (roll < 55) {
                 val outfit = StickManOutfit.entries[rng.nextInt(StickManOutfit.entries.size)]
                 val ride = StickManRide.entries[rng.nextInt(StickManRide.entries.size)]
                 val cap = StickManCap.entries[rng.nextInt(StickManCap.entries.size)]
@@ -467,6 +517,8 @@ class KidsToyboxStore(private val context: Context) {
                     put("stickManOutfit", s.stickManOutfit.name)
                     put("stickManRide", s.stickManRide.name)
                     put("stickManCap", s.stickManCap.name)
+                    put("touchLightningEnabled", s.touchLightningEnabled)
+                    put("lightningColorHex", s.lightningColorHex)
                     val stArr = JSONArray()
                     s.stickers.forEach { st ->
                         stArr.put(JSONObject().apply {
@@ -541,6 +593,8 @@ class KidsToyboxStore(private val context: Context) {
                         stickManOutfit = outfit,
                         stickManRide = ride,
                         stickManCap = cap,
+                        touchLightningEnabled = o.optBoolean("touchLightningEnabled", backdrop.isPlasma),
+                        lightningColorHex = o.optString("lightningColorHex", backdrop.accentHex),
                         stickers = stList.take(KidsWatchFaceSpec.MAX_STICKERS)
                     )
                 )
