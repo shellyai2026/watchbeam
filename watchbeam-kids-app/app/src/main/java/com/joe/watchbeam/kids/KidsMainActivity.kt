@@ -77,7 +77,7 @@ class KidsMainActivity : AppCompatActivity() {
 
     private var spec: KidsWatchFaceSpec = KidsWatchFaceSpec.starterScene()
     private var selectedStickerUid: Long? = null
-    private var activeCategory: KidsStickerCategory = KidsStickerCategory.TRAINS
+    private var activeCategory: KidsStickerCategory = KidsStickerCategory.STICKMEN
     private val undoStack = ArrayDeque<KidsWatchFaceSpec>()
     private var suppressUi = false
     private var isBusy = false
@@ -110,6 +110,7 @@ class KidsMainActivity : AppCompatActivity() {
         signingKeyManager = AdbKeyManager(File(filesDir, "kids_watchface_key"))
 
         setupMainTabs()
+        setupStickManControls()
         setupStickerCategoryChips()
         setupSelectedStickerBar()
         setupClockAndNameControls()
@@ -170,6 +171,12 @@ class KidsMainActivity : AppCompatActivity() {
             if (b.etKidsCustomName.text?.toString() != spec.customName) {
                 b.etKidsCustomName.setText(spec.customName)
             }
+            b.switchStickManHero.isChecked = spec.stickManHeroEnabled
+            selectChipByTag(b.chipGroupStickManOutfit, spec.stickManOutfit)
+            selectChipByTag(b.chipGroupStickManRide, spec.stickManRide)
+            selectChipByTag(b.chipGroupStickManCap, spec.stickManCap)
+            b.btnStickManAnalogDigital.text = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) "Switch to Analog" else "Switch to Digital"
+
             selectChipByTag(b.chipGroupKidsNameSize, spec.nameSize)
             selectChipByTag(b.chipGroupKidsNameColor, spec.nameColorHex.uppercase())
             selectChipByTag(b.chipGroupKidsClockStyle, spec.clockStyle)
@@ -186,7 +193,7 @@ class KidsMainActivity : AppCompatActivity() {
     }
 
     private fun setupMainTabs() {
-        val labels = listOf("Stickers", "Scenes", "Clock & Name", "Toybox")
+        val labels = listOf("StickMan", "Stickers", "Scenes", "Clock", "Toybox")
         b.tabKidsMode.removeAllTabs()
         labels.forEach { b.tabKidsMode.addTab(b.tabKidsMode.newTab().setText(it)) }
         b.tabKidsMode.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -198,12 +205,98 @@ class KidsMainActivity : AppCompatActivity() {
     }
 
     private fun showTrayPanel(index: Int) {
-        b.panelKidsStickers.visibility = if (index == 0) View.VISIBLE else View.GONE
-        b.panelKidsScenes.visibility = if (index == 1) View.VISIBLE else View.GONE
-        b.panelKidsClockName.visibility = if (index == 2) View.VISIBLE else View.GONE
-        b.panelKidsToybox.visibility = if (index == 3) View.VISIBLE else View.GONE
-        if (index == 3) renderToyboxGrid()
+        b.panelKidsStickMan.visibility = if (index == 0) View.VISIBLE else View.GONE
+        b.panelKidsStickers.visibility = if (index == 1) View.VISIBLE else View.GONE
+        b.panelKidsScenes.visibility = if (index == 2) View.VISIBLE else View.GONE
+        b.panelKidsClockName.visibility = if (index == 3) View.VISIBLE else View.GONE
+        b.panelKidsToybox.visibility = if (index == 4) View.VISIBLE else View.GONE
+        if (index == 4) renderToyboxGrid()
         b.scrollKidsTray.scrollTo(0, 0)
+    }
+
+    private fun setupStickManControls() {
+        b.switchStickManHero.setOnCheckedChangeListener { _, checked ->
+            if (suppressUi) return@setOnCheckedChangeListener
+            updateSpec(spec.copy(stickManHeroEnabled = checked), pushUndo = true)
+            showStatus(
+                if (checked) "Center StickMan is ON! His gloved arms show the real time!"
+                else "Center StickMan hidden — great for full-screen sticker scenes!",
+                isError = false
+            )
+        }
+
+        b.btnResetStickManClassic.setOnClickListener {
+            val classic = KidsWatchFaceSpec.stickManClassic(existingName = spec.customName)
+            updateSpec(classic, pushUndo = true, selectedUid = null)
+            renderScenesGrid()
+            showStatus("Loaded Classic StickMan Cap look — pick any outfit, ride, or scene!", isError = false)
+        }
+
+        b.btnStickManAnalogDigital.setOnClickListener {
+            val nextStyle = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) {
+                KidsClockStyle.STICKMAN_ANALOG
+            } else {
+                KidsClockStyle.BIG_DIGITAL
+            }
+            val nextTimeColor = if (nextStyle == KidsClockStyle.STICKMAN_ANALOG) {
+                "#FDE047"
+            } else if (spec.backdrop.isLight) {
+                "#111827"
+            } else {
+                "#FFFFFF"
+            }
+            updateSpec(spec.copy(clockStyle = nextStyle, timeColorHex = nextTimeColor), pushUndo = true)
+            showStatus("Switched clock style to ${nextStyle.label}!", isError = false)
+        }
+
+        b.chipGroupStickManOutfit.removeAllViews()
+        StickManOutfit.entries.forEach { outfit ->
+            val chip = Chip(this).apply {
+                text = outfit.label
+                tag = outfit
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressUi) return@setOnClickListener
+                    updateSpec(spec.copy(stickManHeroEnabled = true, stickManOutfit = outfit), pushUndo = true)
+                    showStatus("StickMan outfit: ${outfit.label}!", isError = false)
+                }
+            }
+            b.chipGroupStickManOutfit.addView(chip)
+        }
+
+        b.chipGroupStickManRide.removeAllViews()
+        StickManRide.entries.forEach { ride ->
+            val chip = Chip(this).apply {
+                text = ride.label
+                tag = ride
+                isCheckable = true
+                setOnClickListener {
+                    if (suppressUi) return@setOnClickListener
+                    updateSpec(spec.copy(stickManHeroEnabled = true, stickManRide = ride), pushUndo = true)
+                    showStatus("StickMan ride: ${ride.label}!", isError = false)
+                }
+            }
+            b.chipGroupStickManRide.addView(chip)
+        }
+
+        b.chipGroupStickManCap.removeAllViews()
+        StickManCap.entries.forEach { cap ->
+            val chip = Chip(this).apply {
+                text = cap.label
+                tag = cap
+                isCheckable = true
+                if (cap != StickManCap.NONE) {
+                    chipStrokeWidth = 3f
+                    chipStrokeColor = ColorStateList.valueOf(Color.parseColor(cap.capHex))
+                }
+                setOnClickListener {
+                    if (suppressUi) return@setOnClickListener
+                    updateSpec(spec.copy(stickManHeroEnabled = true, stickManCap = cap), pushUndo = true)
+                    showStatus("StickMan cap: ${cap.label}!", isError = false)
+                }
+            }
+            b.chipGroupStickManCap.addView(chip)
+        }
     }
 
     private fun setupStickerCategoryChips() {
@@ -412,7 +505,13 @@ class KidsMainActivity : AppCompatActivity() {
                         setMargins(m, m, m, m)
                     }
                     setOnClickListener {
-                        val smartTimeColor = if (bg.isLight) "#111827" else "#FFFFFF"
+                        val smartTimeColor = when {
+                            spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG -> "#FDE047"
+                            bg == KidsBackdrop.RETRO_DIGITAL -> "#4ADE80"
+                            bg == KidsBackdrop.NEON_DIGITAL -> "#22D3EE"
+                            bg.isLight -> "#111827"
+                            else -> "#FFFFFF"
+                        }
                         updateSpec(spec.copy(backdrop = bg, timeColorHex = smartTimeColor), pushUndo = true)
                         renderScenesGrid()
                         showStatus("Scene changed to ${bg.label}!", isError = false)
@@ -503,7 +602,12 @@ class KidsMainActivity : AppCompatActivity() {
                 text = style.label; tag = style; isCheckable = true
                 setOnClickListener {
                     if (suppressUi) return@setOnClickListener
-                    updateSpec(spec.copy(clockStyle = style), pushUndo = true)
+                    val nextTimeColor = when {
+                        style == KidsClockStyle.STICKMAN_ANALOG && spec.timeColorHex.equals("#111827", ignoreCase = true) -> "#FDE047"
+                        style != KidsClockStyle.STICKMAN_ANALOG && spec.backdrop.isLight && spec.timeColorHex.equals("#FDE047", ignoreCase = true) -> "#111827"
+                        else -> spec.timeColorHex
+                    }
+                    updateSpec(spec.copy(clockStyle = style, timeColorHex = nextTimeColor), pushUndo = true)
                 }
             }
             b.chipGroupKidsClockStyle.addView(chip)

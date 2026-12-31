@@ -39,8 +39,8 @@ object KidsWffXmlGenerator {
             appendLine("""            <Image resource="custom_bg" />""")
             appendLine("""        </PartImage>""")
 
-            // 2. Dial Numbers / Ring Overlay (for Analog / Fun Arms / Hybrid)
-            if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL) {
+            // 2. Dial Numbers / Ring / Center Hero StickMan Overlay
+            if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL || spec.stickManHeroEnabled) {
                 appendLine("""        <PartImage x="0" y="0" width="450" height="450" alpha="255">""")
                 appendLine("""            <Variant mode="AMBIENT" target="alpha" value="140" />""")
                 appendLine("""            <Image resource="dial_overlay" />""")
@@ -53,62 +53,117 @@ object KidsWffXmlGenerator {
                 appendAnimatedSticker(this, idx, resName, sticker)
             }
 
-            // 4. Date Badge (top)
-            if (spec.showDate) {
-                val dateY = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 50 else 86
-                appendLine("""        <PartText x="110" y="$dateY" width="230" height="28" alpha="245">""")
-                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
-                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
-                appendLine("""                <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="$subArgb">""")
-                appendLine("""                    <Template>%s %s %s""")
-                appendLine("""                        <Parameter expression="[DAY_OF_WEEK_S]" />""")
-                appendLine("""                        <Parameter expression="[DAY]" />""")
-                appendLine("""                        <Parameter expression="[MONTH_S]" />""")
-                appendLine("""                    </Template>""")
-                appendLine("""                </Font>""")
-                appendLine("""            </Text>""")
-                appendLine("""        </PartText>""")
-            }
-
-            // 5. Clock Layer (Big Digital / Kids Analog / Cartoon Arms / Hybrid)
-            when (spec.clockStyle) {
-                KidsClockStyle.BIG_DIGITAL -> appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = 86, fontSize = 72)
-                KidsClockStyle.HYBRID -> {
-                    appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = 122, fontSize = 46)
-                    appendAnalogHands(this)
+            // 4–6. Date, Clock & Telemetry Badges
+            if (spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG) {
+                if (spec.showDate) {
+                    val dateColor = if (spec.backdrop.isLight) "#FFDC2626" else "#FFFDE047"
+                    appendLine("""        <PartText x="150" y="55" width="150" height="22" alpha="255">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" color="$dateColor">""")
+                    appendLine("""                    <Template>%s %s %s""")
+                    appendLine("""                        <Parameter expression="[DAY_OF_WEEK_S]" />""")
+                    appendLine("""                        <Parameter expression="[MONTH_S]" />""")
+                    appendLine("""                        <Parameter expression="[DAY]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
                 }
-                KidsClockStyle.KIDS_ANALOG, KidsClockStyle.FUN_ARMS -> {
-                    appendAnalogHands(this)
+                if (spec.showSteps) {
+                    appendLine("""        <PartText x="56" y="218" width="80" height="22" alpha="255">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="$subArgb">""")
+                    appendLine("""                    <Template>%s""")
+                    appendLine("""                        <Parameter expression="[STEP_COUNT]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
                 }
-            }
+                if (spec.showBattery) {
+                    val batCol = if (spec.backdrop.isLight) "#FF15803D" else "#FF4ADE80"
+                    appendLine("""        <PartText x="314" y="218" width="80" height="22" alpha="255">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="15" weight="BOLD" color="$batCol">""")
+                    appendLine("""                    <Template>%s%%""")
+                    appendLine("""                        <Parameter expression="[BATTERY_PERCENT]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
+                }
+                // Bottom Digital Time Pill (WFF v2 XSD requires lowercase hh:mm; hourFormat controls 12/24h!)
+                val hourFmt = if (spec.use24Hour) "24" else "12"
+                appendLine("""        <DigitalClock x="164" y="356" width="122" height="30" alpha="255">""")
+                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="220" />""")
+                appendLine("""            <TimeText x="0" y="0" width="122" height="30" format="hh:mm" hourFormat="$hourFmt" align="CENTER">""")
+                appendLine("""                <Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="$timeArgb" />""")
+                appendLine("""            </TimeText>""")
+                appendLine("""        </DigitalClock>""")
+                // Analog Gloved Hands on top!
+                appendAnalogHands(this)
+            } else {
+                if (spec.showDate) {
+                    val dateY = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 50 else 86
+                    appendLine("""        <PartText x="110" y="$dateY" width="230" height="28" alpha="245">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="150" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="$subArgb">""")
+                    appendLine("""                    <Template>%s %s %s""")
+                    appendLine("""                        <Parameter expression="[DAY_OF_WEEK_S]" />""")
+                    appendLine("""                        <Parameter expression="[DAY]" />""")
+                    appendLine("""                        <Parameter expression="[MONTH_S]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
+                }
 
-            // 6. Kid Telemetry Badges (Steps + Battery)
-            if (spec.showSteps) {
-                val stepsX = if (spec.showBattery) 72 else 145
-                appendLine("""        <PartText x="$stepsX" y="348" width="145" height="26" alpha="245">""")
-                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
-                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
-                appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$subArgb">""")
-                appendLine("""                    <Template>%s STEPS""")
-                appendLine("""                        <Parameter expression="[STEP_COUNT]" />""")
-                appendLine("""                    </Template>""")
-                appendLine("""                </Font>""")
-                appendLine("""            </Text>""")
-                appendLine("""        </PartText>""")
-            }
+                when (spec.clockStyle) {
+                    KidsClockStyle.BIG_DIGITAL -> {
+                        val digitalY = if (spec.stickManHeroEnabled) 66 else 86
+                        appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = digitalY, fontSize = 72)
+                    }
+                    KidsClockStyle.HYBRID -> {
+                        appendDigitalClock(this, spec.use24Hour, timeArgb, shadowArgb, y = 122, fontSize = 46)
+                        appendAnalogHands(this)
+                    }
+                    KidsClockStyle.KIDS_ANALOG, KidsClockStyle.FUN_ARMS -> {
+                        appendAnalogHands(this)
+                    }
+                    KidsClockStyle.STICKMAN_ANALOG -> Unit
+                }
 
-            if (spec.showBattery) {
-                val batX = if (spec.showSteps) 233 else 152
-                appendLine("""        <PartText x="$batX" y="348" width="145" height="26" alpha="245">""")
-                appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
-                appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
-                appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$accentArgb">""")
-                appendLine("""                    <Template>BAT %s%%""")
-                appendLine("""                        <Parameter expression="[BATTERY_PERCENT]" />""")
-                appendLine("""                    </Template>""")
-                appendLine("""                </Font>""")
-                appendLine("""            </Text>""")
-                appendLine("""        </PartText>""")
+                if (spec.showSteps) {
+                    val stepsX = if (spec.showBattery) 72 else 145
+                    appendLine("""        <PartText x="$stepsX" y="348" width="145" height="26" alpha="245">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$subArgb">""")
+                    appendLine("""                    <Template>%s STEPS""")
+                    appendLine("""                        <Parameter expression="[STEP_COUNT]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
+                }
+
+                if (spec.showBattery) {
+                    val batX = if (spec.showSteps) 233 else 152
+                    appendLine("""        <PartText x="$batX" y="348" width="145" height="26" alpha="245">""")
+                    appendLine("""            <Variant mode="AMBIENT" target="alpha" value="130" />""")
+                    appendLine("""            <Text align="CENTER" ellipsis="TRUE">""")
+                    appendLine("""                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="$accentArgb">""")
+                    appendLine("""                    <Template>BAT %s%%""")
+                    appendLine("""                        <Parameter expression="[BATTERY_PERCENT]" />""")
+                    appendLine("""                    </Template>""")
+                    appendLine("""                </Font>""")
+                    appendLine("""            </Text>""")
+                    appendLine("""        </PartText>""")
+                }
             }
 
             // 7. Borderless Custom Kid Name Stamp (up to 12 chars, draggable anywhere!)
@@ -243,7 +298,7 @@ object KidsWffXmlGenerator {
         y: Int,
         fontSize: Int
     ) {
-        val fmt = if (use24h) "HH:mm" else "hh:mm"
+        val fmt = "hh:mm"
         val hourFmt = if (use24h) "24" else "12"
         val h = (fontSize * 1.25f).toInt()
         // Subtle offset shadow for crisp readability over colourful kids scenes

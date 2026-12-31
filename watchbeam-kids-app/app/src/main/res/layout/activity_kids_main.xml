@@ -33,7 +33,7 @@
             android:background="@color/kids_bg_card"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:text="v1.3.0"
+            android:text="v2.0.0"
             android:textColor="@color/kids_accent_sky"
             android:textSize="10.5sp"
             android:textStyle="bold" />
@@ -102,7 +102,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Train Adventure"
+                    android:text="StickMan Cap"
                     android:textColor="@color/kids_text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -111,7 +111,7 @@
                     android:id="@+id/tvKidsStickerCount"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="3 / 6 stickers · Drag on watch!"
+                    android:text="0 / 6 stickers · Drag on watch!"
                     android:textColor="@color/kids_text_secondary"
                     android:textSize="11sp" />
 
@@ -203,7 +203,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:text="Tap any sticker below to add it — drag it with your finger!"
+            android:text="Pick StickMan's outfit, skateboard, roller blades, or drop stickers!"
             android:textColor="@color/kids_accent_sky"
             android:textSize="11.5sp" />
     </LinearLayout>
@@ -347,7 +347,7 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- MAIN 4-TAB KIDS CREATION BAR (Stickers · Scenes · Clock & Name · Toybox) -->
+    <!-- MAIN 5-TAB KIDS CREATION BAR (StickMan · Stickers · Scenes · Clock · Toybox) -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabKidsMode"
         android:layout_width="match_parent"
@@ -358,6 +358,8 @@
         app:tabIndicatorColor="@color/kids_accent_gold"
         app:tabIndicatorHeight="3dp"
         app:tabMode="fixed"
+        app:tabPaddingEnd="2dp"
+        app:tabPaddingStart="2dp"
         app:tabSelectedTextColor="@color/kids_accent_gold"
         app:tabTextColor="@color/kids_text_secondary" />
 
@@ -380,12 +382,127 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <!-- PANEL 0: CENTER STICKMAN HERO CUSTOMIZER (OUTFITS, RIDES & CAPS) -->
+            <LinearLayout
+                android:id="@+id/panelKidsStickMan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="@color/kids_bg_surface"
+                    app:cardCornerRadius="14dp"
+                    app:strokeColor="@color/kids_border"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStickManHero"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="Center StickMan (Arms = Clock Hands!)"
+                            android:textColor="@color/kids_accent_gold"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnResetStickManClassic"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="Classic Cap Look"
+                                android:textSize="11.5sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnStickManAnalogDigital"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="Analog / Digital"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Clothing &amp; Outfit"
+                            android:textColor="@color/kids_accent_sky"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupStickManOutfit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            app:selectionRequired="true"
+                            app:singleSelection="true" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Ride &amp; Footwear (Skateboard, Roller Blades &amp; More!)"
+                            android:textColor="@color/kids_accent_sky"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupStickManRide"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            app:selectionRequired="true"
+                            app:singleSelection="true" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Baseball Cap &amp; Shades"
+                            android:textColor="@color/kids_accent_sky"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupStickManCap"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            app:selectionRequired="true"
+                            app:singleSelection="true" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
             <!-- PANEL 1: ANIMATED STICKERS -->
             <LinearLayout
                 android:id="@+id/panelKidsStickers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:visibility="gone">
 
                 <HorizontalScrollView
                     android:layout_width="match_parent"

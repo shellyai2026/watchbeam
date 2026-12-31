@@ -77,7 +77,7 @@ class KidsWatchCanvasView @JvmOverloads constructor(
             cachedBackdropKey = bgKey
         }
 
-        val dialKey = "${newSpec.clockStyle.name}|${newSpec.backdrop.isLight}"
+        val dialKey = "${newSpec.clockStyle.name}|${newSpec.backdrop.name}|${newSpec.showDate}|${newSpec.showSteps}|${newSpec.showBattery}|${newSpec.stickManHeroEnabled}|${newSpec.stickManOutfit.name}|${newSpec.stickManRide.name}|${newSpec.stickManCap.name}"
         if (dialKey != cachedDialKey || cachedDial == null) {
             cachedDial?.recycle()
             cachedDial = KidsArtworkRenderer.renderDialOverlayBitmap(newSpec)

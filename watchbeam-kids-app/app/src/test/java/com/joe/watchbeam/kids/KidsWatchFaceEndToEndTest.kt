@@ -121,6 +121,27 @@ class KidsWatchFaceEndToEndTest {
                     KidsPlacedSticker(20L, KidsStickerKind.STICKMAN_RED_CAP, 0.50f, 0.62f, KidsStickerSize.BIG, KidsStickerMotion.WIGGLE),
                     KidsPlacedSticker(21L, KidsStickerKind.STICKMAN_SKATER, 0.28f, 0.34f, KidsStickerSize.SMALL, KidsStickerMotion.ZOOM_ACROSS)
                 )
+            ),
+            KidsWatchFaceSpec.stickManClassic("Gomesy61").copy(
+                id = "stickman_roller",
+                name = "Roller Hoodie StickMan",
+                backdrop = KidsBackdrop.SKATE_PARK,
+                stickManOutfit = StickManOutfit.HOODIE,
+                stickManRide = StickManRide.ROLLER_BLADES,
+                stickManCap = StickManCap.BLUE_CAP,
+                stickers = listOf(
+                    KidsPlacedSticker(30L, KidsStickerKind.STICKMAN_ROLLER_BLADES, 0.26f, 0.34f, KidsStickerSize.SMALL, KidsStickerMotion.ZOOM_ACROSS),
+                    KidsPlacedSticker(31L, KidsStickerKind.STICKMAN_HOVERBOARD, 0.74f, 0.34f, KidsStickerSize.SMALL, KidsStickerMotion.BOUNCE)
+                )
+            ),
+            KidsWatchFaceSpec.stickManClassic("Hero61").copy(
+                id = "stickman_digital",
+                name = "Neon Digital StickMan",
+                backdrop = KidsBackdrop.NEON_DIGITAL,
+                clockStyle = KidsClockStyle.BIG_DIGITAL,
+                stickManOutfit = StickManOutfit.GAMER_JACKET,
+                stickManRide = StickManRide.HOVERBOARD,
+                stickManCap = StickManCap.BLACK_NEON
             )
         )
 
@@ -129,15 +150,15 @@ class KidsWatchFaceEndToEndTest {
         val apksigner = File(sdkBuildTools, "apksigner")
         val zipalign = File(sdkBuildTools, "zipalign")
 
-        for (spec in specs) {
-            val outApk = File(tempFolder.root, "${spec.id}.apk")
+        for ((specIdx, spec) in specs.withIndex()) {
+            val outApk = File(tempFolder.root, "${specIdx}_${spec.id}.apk")
             FileInputStream(templateFile).use { tpl ->
                 KidsWatchFaceApkBuilder.buildAndSign(
                     templateStream = tpl,
                     spec = spec,
                     assets = assets,
                     signingIdentity = identity,
-                    workDir = tempFolder.newFolder("work_${spec.id}"),
+                    workDir = tempFolder.newFolder("work_${specIdx}_${spec.id}"),
                     outputSignedApk = outApk
                 )
             }
@@ -154,6 +175,9 @@ class KidsWatchFaceEndToEndTest {
                 assertEquals(java.util.zip.ZipEntry.STORED, zf.getEntry("resources.arsc").method)
                 val xml = zf.getInputStream(zf.getEntry("res/raw/watchface.xml")).bufferedReader().readText()
                 assertTrue(xml.contains("<WatchFace width=\"450\" height=\"450\" clipShape=\"CIRCLE\">"))
+                if (spec.stickManHeroEnabled) {
+                    assertTrue("Center StickMan requires dial_overlay in XML", xml.contains("resource=\"dial_overlay\""))
+                }
                 if (spec.customName.isNotBlank()) {
                     assertTrue("Custom name should appear in XML", xml.contains(spec.customName))
                 }
@@ -180,20 +204,31 @@ class KidsWatchFaceEndToEndTest {
 
     @Test
     fun toyboxStoreSerializesAndRestoresAllStickersAndSettings() {
-        val original = KidsWatchFaceSpec.starterScene().copy(
-            customName = "Gomesy61",
+        val original = KidsWatchFaceSpec.stickManClassic("Gomesy61").copy(
             nameSize = KidsTextSize.XL,
             nameColorHex = "#1D4ED8",
             nameXRatio = 0.42f,
-            nameYRatio = 0.78f
+            nameYRatio = 0.78f,
+            stickManHeroEnabled = true,
+            stickManOutfit = StickManOutfit.SUPERHERO,
+            stickManRide = StickManRide.ROLLER_BLADES,
+            stickManCap = StickManCap.BLACK_NEON,
+            stickers = listOf(
+                KidsPlacedSticker(99L, KidsStickerKind.STICKMAN_SCOOTER, 0.25f, 0.35f, KidsStickerSize.SMALL, KidsStickerMotion.ZOOM_ACROSS)
+            )
         )
         val raw = KidsToyboxStore.serialize(listOf(original))
         val restored = KidsToyboxStore.deserialize(raw)
         assertEquals(1, restored.size)
-        assertEquals(original.name, restored.first().name)
-        assertEquals(original.customName, restored.first().customName)
-        assertEquals(original.nameSize, restored.first().nameSize)
-        assertEquals(original.stickers.size, restored.first().stickers.size)
-        assertEquals(original.stickers.first().kind, restored.first().stickers.first().kind)
+        val r = restored.first()
+        assertEquals(original.name, r.name)
+        assertEquals(original.customName, r.customName)
+        assertEquals(original.nameSize, r.nameSize)
+        assertEquals(true, r.stickManHeroEnabled)
+        assertEquals(StickManOutfit.SUPERHERO, r.stickManOutfit)
+        assertEquals(StickManRide.ROLLER_BLADES, r.stickManRide)
+        assertEquals(StickManCap.BLACK_NEON, r.stickManCap)
+        assertEquals(original.stickers.size, r.stickers.size)
+        assertEquals(original.stickers.first().kind, r.stickers.first().kind)
     }
 }

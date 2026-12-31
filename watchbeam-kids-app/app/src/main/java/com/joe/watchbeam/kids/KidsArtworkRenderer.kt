@@ -84,6 +84,12 @@ object KidsArtworkRenderer {
                     drawSunnyPark(canvas)
                 }
             }
+            KidsBackdrop.VINTAGE_CREAM -> drawVintageCream(canvas)
+            KidsBackdrop.CLASSIC_SLATE -> drawClassicSlate(canvas)
+            KidsBackdrop.RETRO_DIGITAL -> drawRetroDigital(canvas)
+            KidsBackdrop.NEON_DIGITAL -> drawNeonDigital(canvas)
+            KidsBackdrop.COMIC_POP -> drawComicPop(canvas)
+            KidsBackdrop.SKATE_PARK -> drawSkatePark(canvas)
             KidsBackdrop.BLANK_BLACK -> canvas.drawColor(Color.BLACK)
             KidsBackdrop.BLANK_WHITE -> canvas.drawColor(0xFFF8FAFC.toInt())
             KidsBackdrop.SUNNY_PARK -> drawSunnyPark(canvas)
@@ -103,6 +109,140 @@ object KidsArtworkRenderer {
             KidsBackdrop.NIGHT_STARS -> drawNightStars(canvas)
             KidsBackdrop.CONSTRUCTION -> drawConstruction(canvas)
         }
+    }
+
+    private fun drawVintageCream(c: Canvas) {
+        // Warm vintage cream dial matching the iconic StickMan Cap watch!
+        val dial = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 225f, 225f, 0xFFFAF4E4.toInt(), 0xFFEADEC0.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 450f, 450f, dial)
+        // Outer dark vintage bezel edge & crisp railway minute track
+        c.drawCircle(225f, 225f, 221f, stroke(0xFF1F2937.toInt(), 8f))
+        c.drawCircle(225f, 225f, 214f, stroke(0xFF111827.toInt(), 2.2f))
+        c.drawCircle(225f, 225f, 206f, stroke(0xFF111827.toInt(), 1.8f))
+        for (i in 0 until 60) {
+            val rad = (i * 6.0 - 90.0) * PI / 180.0
+            val major = i % 5 == 0
+            val rIn = if (major) 202.0 else 206.0
+            val rOut = 214.0
+            c.drawLine(
+                (225.0 + cos(rad) * rIn).toFloat(),
+                (225.0 + sin(rad) * rIn).toFloat(),
+                (225.0 + cos(rad) * rOut).toFloat(),
+                (225.0 + sin(rad) * rOut).toFloat(),
+                stroke(0xFF111827.toInt(), if (major) 3.4f else 1.5f)
+            )
+        }
+        // Subtle inner vintage ring
+        c.drawCircle(225f, 225f, 166f, stroke(0x28111827, 1.5f))
+    }
+
+    private fun drawClassicSlate(c: Canvas) {
+        val dial = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 215f, 230f, 0xFF1E293B.toInt(), 0xFF090E1A.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 450f, 450f, dial)
+        c.drawCircle(225f, 225f, 216f, stroke(0xFFF59E0B.toInt(), 4f))
+        c.drawCircle(225f, 225f, 206f, stroke(0x44F59E0B, 1.8f))
+        for (i in 0 until 60) {
+            val rad = (i * 6.0 - 90.0) * PI / 180.0
+            val major = i % 5 == 0
+            val rIn = if (major) 200.0 else 206.0
+            val rOut = 214.0
+            c.drawLine(
+                (225.0 + cos(rad) * rIn).toFloat(),
+                (225.0 + sin(rad) * rIn).toFloat(),
+                (225.0 + cos(rad) * rOut).toFloat(),
+                (225.0 + sin(rad) * rOut).toFloat(),
+                stroke(if (major) 0xFFFDE047.toInt() else 0x8894A3B8.toInt(), if (major) 3.2f else 1.5f)
+            )
+        }
+    }
+
+    private fun drawRetroDigital(c: Canvas) {
+        c.drawColor(0xFF061611.toInt())
+        // Classic 80s/90s glowing emerald digital LCD frame & scanlines
+        val scan = stroke(0x1822C55E, 1.5f)
+        for (y in 12..440 step 12) {
+            c.drawLine(0f, y.toFloat(), 450f, y.toFloat(), scan)
+        }
+        c.drawCircle(225f, 225f, 212f, stroke(0xFF16A34A.toInt(), 8f))
+        c.drawCircle(225f, 225f, 198f, stroke(0xFF22C55E.toInt(), 2.5f))
+        // Segmented LCD outer blocks
+        for (i in 0 until 24) {
+            val a = i * 15f
+            c.drawArc(RectF(22f, 22f, 428f, 428f), a + 2f, 10f, false, stroke(if (i % 3 == 0) 0xFF4ADE80.toInt() else 0x5522C55E, 5f))
+        }
+        c.drawRoundRect(RectF(62f, 82f, 388f, 368f), 28f, 28f, stroke(0x444ADE80, 2.5f))
+    }
+
+    private fun drawNeonDigital(c: Canvas) {
+        c.drawColor(0xFF030712.toInt())
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 225f, 210f, 0x2A22D3EE, 0x00000000, Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 225f, 210f, glow)
+        // Sci-fi neon HUD digital arcs
+        c.drawArc(RectF(14f, 14f, 436f, 436f), -60f, 120f, false, stroke(0xFF22D3EE.toInt(), 8f))
+        c.drawArc(RectF(14f, 14f, 436f, 436f), 120f, 120f, false, stroke(0xFFEC4899.toInt(), 8f))
+        c.drawCircle(225f, 225f, 196f, stroke(0x4438BDF8, 2f))
+        c.drawCircle(225f, 225f, 174f, stroke(0x33EC4899, 2f))
+        for (i in 0 until 36) {
+            val rad = (i * 10.0) * PI / 180.0
+            c.drawLine(
+                (225.0 + cos(rad) * 184.0).toFloat(),
+                (225.0 + sin(rad) * 184.0).toFloat(),
+                (225.0 + cos(rad) * 194.0).toFloat(),
+                (225.0 + sin(rad) * 194.0).toFloat(),
+                stroke(if (i % 3 == 0) 0xFF22D3EE.toInt() else 0x66A855F7, 2.5f)
+            )
+        }
+    }
+
+    private fun drawComicPop(c: Canvas) {
+        c.drawColor(0xFFFEF08A.toInt())
+        // Vibrant comic-book sunburst wedges radiating from center
+        val rays = 16
+        for (i in 0 until rays) {
+            val start = i * (360f / rays)
+            val col = if (i % 2 == 0) 0xFFFDE047.toInt() else 0xFF7DD3FC.toInt()
+            c.drawArc(RectF(-60f, -60f, 510f, 510f), start, 360f / rays, true, fill(col))
+        }
+        // Subtle center radial burst glow
+        val burst = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(225f, 225f, 155f, 0xCCFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+        }
+        c.drawCircle(225f, 225f, 155f, burst)
+        c.drawCircle(225f, 225f, 214f, stroke(0xFF0F172A.toInt(), 6f))
+    }
+
+    private fun drawSkatePark(c: Canvas) {
+        val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, 300f, 0xFF38BDF8.toInt(), 0xFFE0F2FE.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 450f, 450f, sky)
+        c.drawCircle(355f, 92f, 34f, fill(0xFFFDE047.toInt()))
+        drawCloud(c, 108f, 96f, 28f)
+        // Concrete skatepark half-pipe ramp curve!
+        val ramp = Path().apply {
+            moveTo(0f, 235f)
+            quadTo(58f, 362f, 225f, 364f)
+            quadTo(392f, 362f, 450f, 235f)
+            lineTo(450f, 450f)
+            lineTo(0f, 450f)
+            close()
+        }
+        c.drawPath(ramp, fill(0xFFCBD5E1.toInt()))
+        c.drawPath(ramp, stroke(0xFF475569.toInt(), 5f))
+        // Steel coping rail & skatepark stripe
+        val coping = Path().apply {
+            moveTo(0f, 235f)
+            quadTo(58f, 362f, 225f, 364f)
+            quadTo(392f, 362f, 450f, 235f)
+        }
+        c.drawPath(coping, stroke(0xFF0EA5E9.toInt(), 8f))
+        c.drawLine(0f, 398f, 450f, 398f, stroke(0xFFF97316.toInt(), 7f))
     }
 
     private fun drawNeonCyber(c: Canvas) {
@@ -473,46 +613,490 @@ object KidsArtworkRenderer {
         c.drawCircle(cx + r * 0.85f, cy + r * 0.2f, r * 0.72f, p)
     }
 
-    // ==================== DIAL & LEARNING CLOCK HANDS ====================
+    // ==================== DIAL, CENTER HERO STICKMAN & CLOCK HANDS ====================
+
+    private fun usesStickManHands(spec: KidsWatchFaceSpec): Boolean =
+        spec.stickManHeroEnabled ||
+            spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG ||
+            spec.clockStyle == KidsClockStyle.FUN_ARMS
 
     fun renderDialOverlayBitmap(spec: KidsWatchFaceSpec): Bitmap {
         val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) return bmp
+        if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL && !spec.stickManHeroEnabled) return bmp
         val c = Canvas(bmp)
         val isLight = spec.backdrop.isLight
-        val numColor = if (isLight) 0xFF0F172A.toInt() else Color.WHITE
-        val ringBg = if (isLight) 0x66FFFFFF else 0x550F172A
+        val numColor = if (isLight) 0xFF111827.toInt() else Color.WHITE
 
-        // Soft outer ring so 1–12 numbers pop cleanly over any scene
-        c.drawCircle(225f, 225f, 200f, stroke(ringBg, 38f))
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = numColor
-            textSize = 27f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
+        if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL) {
+            if (spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG) {
+                // Iconic StickMan Cap Analog + Telemetry Pill layout!
+                val isVintage = spec.backdrop == KidsBackdrop.VINTAGE_CREAM || spec.backdrop == KidsBackdrop.CLASSIC_SLATE
+                if (!isVintage) {
+                    val ringBg = if (isLight) 0x55FFFFFF else 0x550F172A
+                    c.drawCircle(225f, 225f, 194f, stroke(ringBg, 34f))
+                }
+                val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (spec.backdrop == KidsBackdrop.CLASSIC_SLATE) 0xFFFDE047.toInt() else numColor
+                    textSize = 27f
+                    typeface = Typeface.create(if (isVintage) Typeface.SERIF else Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val fm = numPaint.fontMetrics
+                val textOffset = -(fm.ascent + fm.descent) / 2f
+                for (h in 1..12) {
+                    val rad = (h * 30.0 - 90.0) * PI / 180.0
+                    val r = 186.0
+                    val x = (225.0 + cos(rad) * r).toFloat()
+                    val y = (225.0 + sin(rad) * r).toFloat() + textOffset
+                    c.drawText(h.toString(), x, y, numPaint)
+                }
+
+                val pillFill = if (isLight) 0xF5FFFFFF.toInt() else 0xDD0F172A.toInt()
+                val pillBorder = if (isLight) 0xFF334155.toInt() else 0xFF475569.toInt()
+
+                // Top Date Pill
+                if (spec.showDate) {
+                    val rDate = RectF(148f, 52f, 302f, 78f)
+                    c.drawRoundRect(rDate, 13f, 13f, fill(pillFill))
+                    c.drawRoundRect(rDate, 13f, 13f, stroke(pillBorder, 2f))
+                }
+
+                // Left Steps Card with tiny red cartoon footprints icon
+                if (spec.showSteps) {
+                    val rSteps = RectF(54f, 196f, 138f, 254f)
+                    c.drawRoundRect(rSteps, 12f, 12f, fill(pillFill))
+                    c.drawRoundRect(rSteps, 12f, 12f, stroke(pillBorder, 2f))
+                    // Cute red footprints icon
+                    c.drawOval(RectF(86f, 203f, 94f, 214f), fill(0xFFDC2626.toInt()))
+                    c.drawOval(RectF(97f, 206f, 105f, 217f), fill(0xFFDC2626.toInt()))
+                    val lblP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (isLight) 0xFF475569.toInt() else 0xFF94A3B8.toInt()
+                        textSize = 9.5f
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                    }
+                    c.drawText("STEPS", 96f, 249f, lblP)
+                }
+
+                // Right Battery Card with green battery icon
+                if (spec.showBattery) {
+                    val rBat = RectF(312f, 196f, 396f, 254f)
+                    c.drawRoundRect(rBat, 12f, 12f, fill(pillFill))
+                    c.drawRoundRect(rBat, 12f, 12f, stroke(pillBorder, 2f))
+                    // Tiny battery icon
+                    c.drawRoundRect(RectF(341f, 204f, 365f, 215f), 2.5f, 2.5f, stroke(0xFF15803D.toInt(), 2f))
+                    c.drawRect(343f, 206f, 360f, 213f, fill(0xFF22C55E.toInt()))
+                    c.drawRect(365f, 207f, 368f, 212f, fill(0xFF15803D.toInt()))
+                    val lblP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (isLight) 0xFF475569.toInt() else 0xFF94A3B8.toInt()
+                        textSize = 9.5f
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                    }
+                    c.drawText("BATT", 354f, 249f, lblP)
+                }
+
+                // Bottom Dark Digital Time Pill (matching photo!)
+                val rTime = RectF(164f, 354f, 286f, 388f)
+                c.drawRoundRect(rTime, 12f, 12f, fill(0xFF1E293B.toInt()))
+                c.drawRoundRect(rTime, 12f, 12f, stroke(0xFFF59E0B.toInt(), 2.4f))
+            } else {
+                // Soft outer ring so 1–12 numbers pop cleanly over any scene
+                val ringBg = if (isLight) 0x66FFFFFF else 0x550F172A
+                c.drawCircle(225f, 225f, 200f, stroke(ringBg, 38f))
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = numColor
+                    textSize = 27f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val fm = textPaint.fontMetrics
+                val textOffset = -(fm.ascent + fm.descent) / 2f
+                for (h in 1..12) {
+                    val rad = (h * 30.0 - 90.0) * PI / 180.0
+                    val x = (225.0 + cos(rad) * 196.0).toFloat()
+                    val y = (225.0 + sin(rad) * 196.0).toFloat() + textOffset
+                    c.drawText(h.toString(), x, y, textPaint)
+                }
+            }
         }
-        val fm = textPaint.fontMetrics
-        val textOffset = -(fm.ascent + fm.descent) / 2f
-        for (h in 1..12) {
-            val rad = (h * 30.0 - 90.0) * PI / 180.0
-            val x = (225.0 + cos(rad) * 196.0).toFloat()
-            val y = (225.0 + sin(rad) * 196.0).toFloat() + textOffset
-            c.drawText(h.toString(), x, y, textPaint)
+
+        // Draw Center Hero StickMan right at (225, 225) so moving gloved arms attach at his shoulders!
+        if (spec.stickManHeroEnabled) {
+            drawCenterHeroStickMan(c, spec)
         }
         return bmp
+    }
+
+    private fun drawCenterHeroStickMan(c: Canvas, spec: KidsWatchFaceSpec) {
+        val darkBg = !spec.backdrop.isLight
+        val cx = 225f
+        val headCy = 166f
+        val neckY = 198f
+        val shoulderY = 225f
+        val hipY = 264f
+        val footY = when (spec.stickManRide) {
+            StickManRide.SKATEBOARD, StickManRide.HOVERBOARD, StickManRide.SURFBOARD, StickManRide.SCOOTER -> 304f
+            StickManRide.BMX_BIKE -> 298f
+            else -> 312f
+        }
+        val leftFootX = 194f
+        val rightFootX = 256f
+        val outPaint = stroke(0xFF111827.toInt(), 3.8f)
+
+        fun drawStickLine(x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 8.5f) {
+            if (darkBg) {
+                c.drawLine(x1, y1, x2, y2, stroke(0xFFE2E8F0.toInt(), width + 5.5f))
+            }
+            c.drawLine(x1, y1, x2, y2, stroke(0xFF111827.toInt(), width))
+        }
+
+        // 1. Back layer: Superhero flowing cape OR BMX rear frame
+        if (spec.stickManOutfit == StickManOutfit.SUPERHERO) {
+            val cape = Path().apply {
+                moveTo(cx - 18f, neckY + 8f)
+                lineTo(cx + 18f, neckY + 8f)
+                quadTo(cx + 46f, hipY + 12f, cx + 52f, footY - 10f)
+                quadTo(cx, footY - 2f, cx - 52f, footY - 10f)
+                quadTo(cx - 46f, hipY + 12f, cx - 18f, neckY + 8f)
+                close()
+            }
+            c.drawPath(cape, fill(0xFFDC2626.toInt()))
+            c.drawPath(cape, outPaint)
+        }
+
+        // 2. Ride underneath StickMan (Board / BMX / Scooter / Surfboard / Hoverboard)
+        when (spec.stickManRide) {
+            StickManRide.SKATEBOARD -> {
+                c.save()
+                c.rotate(-5f, cx, 324f)
+                val deck = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(152f, 316f, 298f, 328f, intArrayOf(0xFFEC4899.toInt(), 0xFFA855F7.toInt(), 0xFF22D3EE.toInt()), null, Shader.TileMode.CLAMP)
+                }
+                c.drawRoundRect(RectF(152f, 313f, 298f, 327f), 9f, 9f, deck)
+                c.drawRoundRect(RectF(152f, 313f, 298f, 327f), 9f, 9f, outPaint)
+                c.drawRect(174f, 327f, 188f, 334f, fill(0xFF94A3B8.toInt()))
+                c.drawRect(262f, 327f, 276f, 334f, fill(0xFF94A3B8.toInt()))
+                drawWheel(c, 181f, 338f, 11f, 0xFFFACC15.toInt())
+                drawWheel(c, 269f, 338f, 11f, 0xFF22D3EE.toInt())
+                c.restore()
+            }
+            StickManRide.SCOOTER -> {
+                // Scooter deck + wheels + chrome handlebar stem
+                c.drawRoundRect(RectF(162f, 314f, 286f, 326f), 6f, 6f, fill(0xFF22C55E.toInt()))
+                c.drawRoundRect(RectF(162f, 314f, 286f, 326f), 6f, 6f, outPaint)
+                drawWheel(c, 174f, 334f, 11f, 0xFFFACC15.toInt())
+                drawWheel(c, 278f, 334f, 11f, 0xFF38BDF8.toInt())
+                // Vertical handlebar stem on right side
+                c.drawLine(276f, 320f, 288f, 224f, stroke(0xFF111827.toInt(), 9f))
+                c.drawLine(276f, 320f, 288f, 224f, stroke(0xFFE2E8F0.toInt(), 4.5f))
+                c.drawLine(272f, 224f, 304f, 224f, stroke(0xFF22C55E.toInt(), 8f))
+                c.drawLine(272f, 224f, 304f, 224f, stroke(0xFF111827.toInt(), 2.5f))
+            }
+            StickManRide.SURFBOARD -> {
+                // Splash wave curl + striped surfboard
+                c.drawOval(RectF(144f, 316f, 306f, 344f), fill(0xAA0EA5E9.toInt()))
+                val board = Path().apply {
+                    moveTo(140f, 324f)
+                    quadTo(225f, 304f, 312f, 320f)
+                    quadTo(225f, 342f, 140f, 324f)
+                    close()
+                }
+                val grad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(140f, 320f, 312f, 320f, intArrayOf(0xFFFDE047.toInt(), 0xFFFB923C.toInt(), 0xFFEC4899.toInt()), null, Shader.TileMode.CLAMP)
+                }
+                c.drawPath(board, grad)
+                c.drawPath(board, outPaint)
+                c.drawLine(152f, 323f, 298f, 321f, stroke(Color.WHITE, 3.5f))
+            }
+            StickManRide.HOVERBOARD -> {
+                // Glowing neon anti-gravity glow pads underneath
+                c.drawOval(RectF(162f, 330f, 214f, 346f), fill(0x8822D3EE.toInt()))
+                c.drawOval(RectF(236f, 330f, 288f, 346f), fill(0x88EC4899.toInt()))
+                // Sleek futuristic hoverboard body
+                c.drawRoundRect(RectF(158f, 312f, 292f, 330f), 11f, 11f, fill(0xFF0F172A.toInt()))
+                c.drawRoundRect(RectF(158f, 312f, 292f, 330f), 11f, 11f, stroke(0xFF22D3EE.toInt(), 3.8f))
+                c.drawLine(176f, 321f, 274f, 321f, stroke(0xFFEC4899.toInt(), 4.5f))
+            }
+            StickManRide.BMX_BIKE -> {
+                // Stunt BMX wheels & frame right under StickMan
+                c.drawCircle(174f, 324f, 22f, stroke(0xFF0F172A.toInt(), 8f))
+                c.drawCircle(174f, 324f, 16f, stroke(0xFF22D3EE.toInt(), 3.5f))
+                c.drawCircle(276f, 324f, 22f, stroke(0xFF0F172A.toInt(), 8f))
+                c.drawCircle(276f, 324f, 16f, stroke(0xFF22D3EE.toInt(), 3.5f))
+                val bmxFrame = stroke(0xFFEF4444.toInt(), 6f)
+                c.drawLine(174f, 324f, 222f, 320f, bmxFrame)
+                c.drawLine(174f, 324f, 206f, 286f, bmxFrame)
+                c.drawLine(206f, 286f, 260f, 284f, bmxFrame)
+                c.drawLine(222f, 320f, 260f, 284f, bmxFrame)
+                c.drawLine(276f, 324f, 256f, 264f, bmxFrame)
+                c.drawLine(244f, 262f, 272f, 262f, stroke(0xFF111827.toInt(), 6f))
+            }
+            else -> Unit
+        }
+
+        // 3. Legs (or Pants/Suit legs depending on outfit)
+        when (spec.stickManOutfit) {
+            StickManOutfit.HOODIE -> {
+                c.drawLine(cx - 8f, hipY - 2f, leftFootX, footY, stroke(0xFF111827.toInt(), 15f))
+                c.drawLine(cx - 8f, hipY - 2f, leftFootX, footY, stroke(0xFF1E3A8A.toInt(), 9.5f))
+                c.drawLine(cx + 8f, hipY - 2f, rightFootX, footY, stroke(0xFF111827.toInt(), 15f))
+                c.drawLine(cx + 8f, hipY - 2f, rightFootX, footY, stroke(0xFF1E3A8A.toInt(), 9.5f))
+            }
+            StickManOutfit.ASTRONAUT -> {
+                c.drawLine(cx - 9f, hipY - 2f, leftFootX, footY, stroke(0xFF111827.toInt(), 17f))
+                c.drawLine(cx - 9f, hipY - 2f, leftFootX, footY, stroke(Color.WHITE, 11.5f))
+                c.drawLine(cx + 9f, hipY - 2f, rightFootX, footY, stroke(0xFF111827.toInt(), 17f))
+                c.drawLine(cx + 9f, hipY - 2f, rightFootX, footY, stroke(Color.WHITE, 11.5f))
+            }
+            StickManOutfit.NINJA -> {
+                c.drawLine(cx - 8f, hipY - 2f, leftFootX, footY, stroke(0xFF22D3EE.toInt(), 14f))
+                c.drawLine(cx - 8f, hipY - 2f, leftFootX, footY, stroke(0xFF0F172A.toInt(), 10f))
+                c.drawLine(cx + 8f, hipY - 2f, rightFootX, footY, stroke(0xFF22D3EE.toInt(), 14f))
+                c.drawLine(cx + 8f, hipY - 2f, rightFootX, footY, stroke(0xFF0F172A.toInt(), 10f))
+            }
+            else -> {
+                drawStickLine(cx, hipY, leftFootX, footY, 8.5f)
+                drawStickLine(cx, hipY, rightFootX, footY, 8.5f)
+            }
+        }
+
+        // 4. Torso + Outfit!
+        drawStickLine(cx, neckY, cx, hipY, 9.5f)
+        when (spec.stickManOutfit) {
+            StickManOutfit.CLASSIC -> Unit // Iconic bare stick torso matching photo!
+            StickManOutfit.HOODIE -> {
+                val r = RectF(cx - 25f, neckY + 4f, cx + 25f, hipY + 8f)
+                c.drawRoundRect(r, 14f, 14f, fill(0xFF2563EB.toInt()))
+                c.drawRoundRect(r, 14f, 14f, outPaint)
+                // Kangaroo pocket & white drawstrings
+                c.drawRoundRect(RectF(cx - 15f, hipY - 12f, cx + 15f, hipY + 4f), 6f, 6f, fill(0xFF1D4ED8.toInt()))
+                c.drawLine(cx - 6f, neckY + 10f, cx - 6f, neckY + 28f, stroke(Color.WHITE, 3f))
+                c.drawLine(cx + 6f, neckY + 10f, cx + 6f, neckY + 28f, stroke(Color.WHITE, 3f))
+            }
+            StickManOutfit.JERSEY -> {
+                val r = RectF(cx - 23f, neckY + 4f, cx + 23f, hipY + 6f)
+                c.drawRoundRect(r, 10f, 10f, fill(0xFF16A34A.toInt()))
+                c.drawRoundRect(r, 10f, 10f, outPaint)
+                c.drawArc(RectF(cx - 12f, neckY - 2f, cx + 12f, neckY + 16f), 0f, 180f, false, stroke(0xFFFACC15.toInt(), 4f))
+                val numP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFDE047.toInt(); textSize = 21f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                c.drawText("61", cx, neckY + 44f, numP)
+            }
+            StickManOutfit.SUPERHERO -> {
+                val r = RectF(cx - 23f, neckY + 4f, cx + 23f, hipY + 6f)
+                c.drawRoundRect(r, 12f, 12f, fill(0xFF1D4ED8.toInt()))
+                c.drawRoundRect(r, 12f, 12f, outPaint)
+                c.drawRect(cx - 22f, hipY - 5f, cx + 22f, hipY + 4f, fill(0xFFFACC15.toInt()))
+                c.drawCircle(cx, neckY + 32f, 11f, fill(0xFFFACC15.toInt()))
+                c.drawCircle(cx, neckY + 32f, 6f, fill(0xFFDC2626.toInt()))
+            }
+            StickManOutfit.ASTRONAUT -> {
+                val r = RectF(cx - 26f, neckY + 2f, cx + 26f, hipY + 8f)
+                c.drawRoundRect(r, 14f, 14f, fill(Color.WHITE))
+                c.drawRoundRect(r, 14f, 14f, outPaint)
+                c.drawRoundRect(RectF(cx - 14f, neckY + 20f, cx + 14f, neckY + 42f), 5f, 5f, fill(0xFF38BDF8.toInt()))
+                c.drawRoundRect(RectF(cx - 14f, neckY + 20f, cx + 14f, neckY + 42f), 5f, 5f, stroke(0xFF0F172A.toInt(), 2.5f))
+                c.drawCircle(cx - 6f, neckY + 31f, 3.5f, fill(0xFFEF4444.toInt()))
+                c.drawCircle(cx + 6f, neckY + 31f, 3.5f, fill(0xFF22C55E.toInt()))
+            }
+            StickManOutfit.GAMER_JACKET -> {
+                val r = RectF(cx - 24f, neckY + 4f, cx + 24f, hipY + 8f)
+                c.drawRoundRect(r, 12f, 12f, fill(0xFF0F172A.toInt()))
+                c.drawRoundRect(r, 12f, 12f, stroke(0xFF22D3EE.toInt(), 3.8f))
+                c.drawLine(cx, neckY + 6f, cx, hipY + 6f, stroke(0xFFEC4899.toInt(), 3.5f))
+                // Neon headphones resting on collar
+                c.drawCircle(cx - 16f, neckY + 12f, 6.5f, fill(0xFFEC4899.toInt()))
+                c.drawCircle(cx + 16f, neckY + 12f, 6.5f, fill(0xFF22D3EE.toInt()))
+            }
+            StickManOutfit.PIRATE -> {
+                val r = RectF(cx - 23f, neckY + 4f, cx + 23f, hipY + 6f)
+                c.drawRoundRect(r, 10f, 10f, fill(Color.WHITE))
+                for (sy in (neckY + 14).toInt()..(hipY).toInt() step 13) {
+                    c.drawRect(cx - 22f, sy.toFloat(), cx + 22f, sy + 6f, fill(0xFFDC2626.toInt()))
+                }
+                c.drawRoundRect(r, 10f, 10f, outPaint)
+                c.drawRect(cx - 23f, hipY - 5f, cx + 23f, hipY + 5f, fill(0xFF1E293B.toInt()))
+                c.drawRect(cx - 7f, hipY - 6f, cx + 7f, hipY + 6f, stroke(0xFFFACC15.toInt(), 3.5f))
+            }
+            StickManOutfit.NINJA -> {
+                val r = RectF(cx - 23f, neckY + 4f, cx + 23f, hipY + 8f)
+                c.drawRoundRect(r, 11f, 11f, fill(0xFF0F172A.toInt()))
+                c.drawRoundRect(r, 11f, 11f, stroke(0xFF334155.toInt(), 3.5f))
+                c.drawLine(cx - 18f, neckY + 12f, cx + 18f, hipY - 4f, stroke(0xFF22D3EE.toInt(), 5f))
+                c.drawLine(cx + 18f, neckY + 12f, cx - 18f, hipY - 4f, stroke(0xFF22D3EE.toInt(), 5f))
+                c.drawRect(cx - 23f, hipY - 6f, cx + 23f, hipY + 3f, fill(0xFFDC2626.toInt()))
+            }
+        }
+
+        // 5. Footwear / Roller Blades / Jet Boots / Cartoon Shoes!
+        fun drawHeroShoe(fx: Float, fy: Float, col: Int, flipRight: Boolean) {
+            val l = if (flipRight) fx - 12f else fx - 34f
+            val r = if (flipRight) fx + 34f else fx + 12f
+            val rect = RectF(l, fy - 16f, r, fy + 10f)
+            c.drawRoundRect(rect, 13f, 13f, fill(col))
+            c.drawRoundRect(rect, 13f, 13f, outPaint)
+            c.drawRoundRect(RectF(l + 3f, fy + 3f, r - 3f, fy + 10f), 4f, 4f, fill(Color.WHITE))
+            val shineX = if (flipRight) r - 12f else l + 12f
+            c.drawCircle(shineX, fy - 7f, 4.5f, fill(0xAAFFFFFF.toInt()))
+        }
+
+        when (spec.stickManRide) {
+            StickManRide.CARTOON_SHOES -> {
+                drawHeroShoe(leftFootX, footY, 0xFFFACC15.toInt(), flipRight = false)
+                drawHeroShoe(rightFootX, footY, 0xFFFACC15.toInt(), flipRight = true)
+            }
+            StickManRide.ROLLER_BLADES -> {
+                fun drawRollerBlade(fx: Float, fy: Float, flipRight: Boolean) {
+                    val l = if (flipRight) fx - 12f else fx - 32f
+                    val r = if (flipRight) fx + 32f else fx + 12f
+                    c.drawRoundRect(RectF(l, fy - 18f, r, fy + 4f), 9f, 9f, fill(0xFF2563EB.toInt()))
+                    c.drawRoundRect(RectF(l, fy - 18f, r, fy + 4f), 9f, 9f, outPaint)
+                    // Blade rail + 3 glowing inline wheels!
+                    c.drawRect(l + 2f, fy + 4f, r - 2f, fy + 10f, fill(0xFF94A3B8.toInt()))
+                    val step = (r - l - 14f) / 2f
+                    for (w in 0..2) {
+                        val wx = l + 7f + w * step
+                        c.drawCircle(wx, fy + 16f, 6.5f, fill(0xFF22D3EE.toInt()))
+                        c.drawCircle(wx, fy + 16f, 6.5f, stroke(0xFF0F172A.toInt(), 2.2f))
+                    }
+                }
+                drawRollerBlade(leftFootX, footY - 4f, flipRight = false)
+                drawRollerBlade(rightFootX, footY - 4f, flipRight = true)
+            }
+            StickManRide.JET_BOOTS -> {
+                // Blazing jet flames under silver/red rocket boots!
+                for (fx in listOf(leftFootX, rightFootX)) {
+                    val fl = Path().apply { moveTo(fx - 12f, footY + 6f); lineTo(fx, footY + 34f); lineTo(fx + 12f, footY + 6f); close() }
+                    c.drawPath(fl, fill(0xFFF97316.toInt()))
+                    val flIn = Path().apply { moveTo(fx - 6f, footY + 6f); lineTo(fx, footY + 24f); lineTo(fx + 6f, footY + 6f); close() }
+                    c.drawPath(flIn, fill(0xFFFDE047.toInt()))
+                }
+                drawHeroShoe(leftFootX, footY, 0xFFDC2626.toInt(), flipRight = false)
+                drawHeroShoe(rightFootX, footY, 0xFFDC2626.toInt(), flipRight = true)
+            }
+            else -> {
+                drawHeroShoe(leftFootX, footY, 0xFFEF4444.toInt(), flipRight = false)
+                drawHeroShoe(rightFootX, footY, 0xFFEF4444.toInt(), flipRight = true)
+            }
+        }
+
+        // 6. If in Big Digital-only mode (no analog arms), draw cute waving gloved arms!
+        if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) {
+            drawStickLine(cx, shoulderY, cx - 54f, shoulderY + 22f, 8f)
+            drawStickLine(cx, shoulderY, cx + 56f, shoulderY - 26f, 8f)
+            drawMiniMickeyGlove(c, cx - 58f, shoulderY + 24f)
+            drawMiniMickeyGlove(c, cx + 60f, shoulderY - 28f)
+        }
+
+        // 7. Big Iconic Round Cartoon Head + Side Ears (exact match to photo!)
+        c.drawCircle(cx - 34f, headCy + 2f, 7.5f, fill(Color.WHITE))
+        c.drawCircle(cx - 34f, headCy + 2f, 7.5f, outPaint)
+        c.drawCircle(cx + 34f, headCy + 2f, 7.5f, fill(Color.WHITE))
+        c.drawCircle(cx + 34f, headCy + 2f, 7.5f, outPaint)
+        c.drawCircle(cx, headCy, 32f, fill(Color.WHITE))
+        c.drawCircle(cx, headCy, 32f, outPaint)
+
+        // Face: Big oval eyes + rosy cheeks + wide happy grin (or neon shades!)
+        if (spec.stickManCap.shades) {
+            c.drawRoundRect(RectF(cx - 24f, headCy - 10f, cx - 2f, headCy + 5f), 4f, 4f, fill(0xFF0F172A.toInt()))
+            c.drawRoundRect(RectF(cx + 2f, headCy - 10f, cx + 24f, headCy + 5f), 4f, 4f, fill(0xFF0F172A.toInt()))
+            c.drawLine(cx - 24f, headCy - 5f, cx + 24f, headCy - 5f, stroke(0xFF22D3EE.toInt(), 3.2f))
+            val grin = Path().apply { moveTo(cx - 13f, headCy + 13f); quadTo(cx, headCy + 23f, cx + 14f, headCy + 11f) }
+            c.drawPath(grin, stroke(0xFF111827.toInt(), 3.4f))
+        } else {
+            // Classic vertical oval eyes with shiny highlights
+            c.drawOval(RectF(cx - 15f, headCy - 11f, cx - 5f, headCy + 5f), fill(0xFF111827.toInt()))
+            c.drawOval(RectF(cx + 5f, headCy - 11f, cx + 15f, headCy + 5f), fill(0xFF111827.toInt()))
+            c.drawCircle(cx - 8.5f, headCy - 6f, 2.5f, fill(Color.WHITE))
+            c.drawCircle(cx + 11.5f, headCy - 6f, 2.5f, fill(Color.WHITE))
+            // Soft rosy cartoon cheeks
+            c.drawCircle(cx - 20f, headCy + 8f, 5f, fill(0x55FB7185))
+            c.drawCircle(cx + 20f, headCy + 8f, 5f, fill(0x55FB7185))
+            // Big friendly cartoon grin
+            val smile = Path().apply { moveTo(cx - 15f, headCy + 11f); quadTo(cx, headCy + 24f, cx + 15f, headCy + 11f) }
+            c.drawPath(smile, stroke(0xFF111827.toInt(), 3.4f))
+        }
+
+        // 8. Baseball Cap (or spiky cartoon hair if NONE)
+        if (spec.stickManCap == StickManCap.NONE) {
+            val hair = Path().apply {
+                moveTo(cx - 14f, headCy - 30f); lineTo(cx - 8f, headCy - 45f)
+                lineTo(cx, headCy - 32f); lineTo(cx + 8f, headCy - 47f)
+                lineTo(cx + 14f, headCy - 30f)
+            }
+            c.drawPath(hair, stroke(0xFF111827.toInt(), 4.5f))
+        } else {
+            val capCol = runCatching { Color.parseColor(spec.stickManCap.capHex) }.getOrDefault(0xFFDC2626.toInt())
+            val capDome = RectF(cx - 34f, headCy - 44f, cx + 34f, headCy - 4f)
+            c.drawArc(capDome, 180f, 180f, true, fill(capCol))
+            c.drawArc(capDome, 180f, 180f, true, outPaint)
+            // Top yellow button
+            c.drawCircle(cx, headCy - 45f, 5f, fill(if (spec.stickManCap.shades) 0xFF22D3EE.toInt() else 0xFFFACC15.toInt()))
+            c.drawCircle(cx, headCy - 45f, 5f, stroke(0xFF111827.toInt(), 2.8f))
+            // White front circle emblem
+            c.drawCircle(cx, headCy - 31f, 6f, fill(if (spec.stickManCap.shades) 0xFF22D3EE.toInt() else Color.WHITE))
+            // Forward or backwards brim!
+            val brimRect = if (spec.stickManCap.backwards) {
+                RectF(cx - 54f, headCy - 29f, cx + 28f, headCy - 17f)
+            } else {
+                RectF(cx - 28f, headCy - 29f, cx + 54f, headCy - 17f)
+            }
+            c.drawRoundRect(brimRect, 6f, 6f, fill(capCol))
+            c.drawRoundRect(brimRect, 6f, 6f, outPaint)
+        }
+    }
+
+    private fun drawMiniMickeyGlove(c: Canvas, gx: Float, gy: Float) {
+        c.drawCircle(gx, gy, 13f, fill(Color.WHITE))
+        c.drawCircle(gx, gy, 13f, stroke(0xFF111827.toInt(), 3.4f))
+        c.drawCircle(gx + 9f, gy - 7f, 5.5f, fill(Color.WHITE))
+        c.drawCircle(gx + 9f, gy - 7f, 5.5f, stroke(0xFF111827.toInt(), 3f))
+    }
+
+    /** Draws an iconic vintage Mickey-style white pointing cartoon glove pointing straight UP at tipY! */
+    private fun drawPointingMickeyGlove(c: Canvas, cx: Float, tipY: Float, cuffY: Float) {
+        val outP = stroke(0xFF111827.toInt(), 3f)
+        val palmTop = tipY + 18f
+        // Pointing index finger extending toward the numbers!
+        val finger = RectF(cx - 5.5f, tipY, cx + 5.5f, palmTop + 8f)
+        c.drawRoundRect(finger, 5.5f, 5.5f, fill(Color.WHITE))
+        c.drawRoundRect(finger, 5.5f, 5.5f, outP)
+        // Side thumb
+        val thumb = RectF(cx - 19f, palmTop + 4f, cx - 5f, palmTop + 17f)
+        c.drawRoundRect(thumb, 6f, 6f, fill(Color.WHITE))
+        c.drawRoundRect(thumb, 6f, 6f, outP)
+        // Curled side fingers
+        c.drawOval(RectF(cx + 4f, palmTop + 1f, cx + 17f, palmTop + 15f), fill(Color.WHITE))
+        c.drawOval(RectF(cx + 4f, palmTop + 1f, cx + 17f, palmTop + 15f), outP)
+        // Puffy glove palm
+        val palm = RectF(cx - 14f, palmTop + 4f, cx + 14f, cuffY)
+        c.drawRoundRect(palm, 11f, 11f, fill(Color.WHITE))
+        c.drawRoundRect(palm, 11f, 11f, outP)
+        // Glove wrist cuff
+        val cuff = RectF(cx - 10f, cuffY - 6f, cx + 10f, cuffY + 4f)
+        c.drawRoundRect(cuff, 4f, 4f, fill(Color.WHITE))
+        c.drawRoundRect(cuff, 4f, 4f, outP)
+        // Iconic 3 black stitch lines on the back of the glove!
+        val stP = stroke(0xFF111827.toInt(), 2f)
+        c.drawLine(cx - 5.5f, palmTop + 11f, cx - 4.5f, cuffY - 8f, stP)
+        c.drawLine(cx, palmTop + 10f, cx, cuffY - 8f, stP)
+        c.drawLine(cx + 5.5f, palmTop + 11f, cx + 4.5f, cuffY - 8f, stP)
     }
 
     fun renderHourHandBitmap(spec: KidsWatchFaceSpec): Bitmap {
         val bmp = Bitmap.createBitmap(50, 190, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        if (spec.clockStyle == KidsClockStyle.FUN_ARMS) {
-            // Cartoon gloved arm (like StickMan!)
-            c.drawLine(25f, 160f, 25f, 52f, stroke(0xFF0F172A.toInt(), 11f))
-            c.drawLine(25f, 160f, 25f, 52f, stroke(0xFFF59E0B.toInt(), 6f))
-            // White cartoon glove pointing up
-            c.drawOval(RectF(10f, 12f, 40f, 56f), fill(Color.WHITE))
-            c.drawOval(RectF(10f, 12f, 40f, 56f), stroke(0xFF0F172A.toInt(), 3.5f))
-            c.drawCircle(25f, 160f, 10f, fill(0xFFEF4444.toInt()))
+        if (usesStickManHands(spec)) {
+            // StickMan's Hour Arm with Mickey-style white pointing glove!
+            if (!spec.backdrop.isLight) {
+                c.drawLine(25f, 160f, 25f, 68f, stroke(0xFFE2E8F0.toInt(), 13f))
+            }
+            c.drawLine(25f, 160f, 25f, 68f, stroke(0xFF111827.toInt(), 8.5f))
+            drawPointingMickeyGlove(c, cx = 25f, tipY = 20f, cuffY = 72f)
+            c.drawCircle(25f, 160f, 7f, fill(0xFF111827.toInt()))
         } else {
             // Red learning Hour Hand (short & chunky!)
             val rect = RectF(17f, 24f, 33f, 168f)
@@ -527,12 +1111,14 @@ object KidsArtworkRenderer {
     fun renderMinuteHandBitmap(spec: KidsWatchFaceSpec): Bitmap {
         val bmp = Bitmap.createBitmap(50, 225, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        if (spec.clockStyle == KidsClockStyle.FUN_ARMS) {
-            c.drawLine(25f, 195f, 25f, 46f, stroke(0xFF0F172A.toInt(), 10f))
-            c.drawLine(25f, 195f, 25f, 46f, stroke(0xFF38BDF8.toInt(), 5.5f))
-            c.drawOval(RectF(11f, 8f, 39f, 50f), fill(Color.WHITE))
-            c.drawOval(RectF(11f, 8f, 39f, 50f), stroke(0xFF0F172A.toInt(), 3.5f))
-            c.drawCircle(25f, 195f, 8f, fill(0xFF38BDF8.toInt()))
+        if (usesStickManHands(spec)) {
+            // StickMan's longer Minute Arm with Mickey-style white pointing glove!
+            if (!spec.backdrop.isLight) {
+                c.drawLine(25f, 195f, 25f, 60f, stroke(0xFFE2E8F0.toInt(), 12.5f))
+            }
+            c.drawLine(25f, 195f, 25f, 60f, stroke(0xFF111827.toInt(), 8f))
+            drawPointingMickeyGlove(c, cx = 25f, tipY = 10f, cuffY = 64f)
+            c.drawCircle(25f, 195f, 6.5f, fill(0xFF111827.toInt()))
         } else {
             // Blue learning Minute Hand (long & bright!)
             val rect = RectF(19f, 12f, 31f, 202f)
@@ -543,17 +1129,26 @@ object KidsArtworkRenderer {
         return bmp
     }
 
-    fun renderSecondHandBitmap(): Bitmap {
+    fun renderSecondHandBitmap(spec: KidsWatchFaceSpec = KidsWatchFaceSpec()): Bitmap {
         val bmp = Bitmap.createBitmap(30, 235, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawLine(15f, 212f, 15f, 16f, stroke(0xFFFBBF24.toInt(), 4.5f))
-        c.drawCircle(15f, 200f, 7f, fill(0xFFFBBF24.toInt()))
-        c.drawCircle(15f, 200f, 3.5f, fill(0xFF0F172A.toInt()))
-        c.drawCircle(15f, 16f, 5.5f, fill(0xFFEF4444.toInt()))
+        if (usesStickManHands(spec)) {
+            // Vintage thin red second hand with yellow lollipop tip (exact match to photo!)
+            c.drawLine(15f, 218f, 15f, 18f, stroke(0xFFDC2626.toInt(), 3.6f))
+            c.drawCircle(15f, 18f, 5.5f, fill(0xFFFACC15.toInt()))
+            c.drawCircle(15f, 18f, 5.5f, stroke(0xFFDC2626.toInt(), 2f))
+            c.drawCircle(15f, 200f, 6.5f, fill(0xFFDC2626.toInt()))
+            c.drawCircle(15f, 200f, 3f, fill(0xFFFACC15.toInt()))
+        } else {
+            c.drawLine(15f, 212f, 15f, 16f, stroke(0xFFFBBF24.toInt(), 4.5f))
+            c.drawCircle(15f, 200f, 7f, fill(0xFFFBBF24.toInt()))
+            c.drawCircle(15f, 200f, 3.5f, fill(0xFF0F172A.toInt()))
+            c.drawCircle(15f, 16f, 5.5f, fill(0xFFEF4444.toInt()))
+        }
         return bmp
     }
 
-    // ==================== 41 ANIMATED CARTOON STICKERS ====================
+    // ==================== 77 ANIMATED CARTOON & TEEN STICKERS ====================
 
     private val stickerCache = HashMap<Pair<KidsStickerKind, Boolean>, Bitmap>()
 
@@ -582,6 +1177,12 @@ object KidsArtworkRenderer {
             KidsStickerKind.STICKMAN_GOLD_CAP -> drawStickman(c, capCol = 0xFFF59E0B.toInt(), shoeCol = 0xFFEF4444.toInt(), backwardsCap = false, shades = false, prop = "cheer")
             KidsStickerKind.STICKMAN_NEON_CAP -> drawStickman(c, capCol = 0xFF0F172A.toInt(), shoeCol = 0xFF22D3EE.toInt(), backwardsCap = true, shades = true, prop = "cool")
             KidsStickerKind.STICKMAN_SKATER -> drawStickman(c, capCol = 0xFFEF4444.toInt(), shoeCol = 0xFFFACC15.toInt(), backwardsCap = true, shades = false, prop = "skate")
+            KidsStickerKind.STICKMAN_ROLLER_BLADES -> drawStickman(c, capCol = 0xFF0EA5E9.toInt(), shoeCol = 0xFF2563EB.toInt(), backwardsCap = true, shades = false, prop = "roller")
+            KidsStickerKind.STICKMAN_SCOOTER -> drawStickman(c, capCol = 0xFF16A34A.toInt(), shoeCol = 0xFFEF4444.toInt(), backwardsCap = false, shades = false, prop = "scooter")
+            KidsStickerKind.STICKMAN_HOVERBOARD -> drawStickman(c, capCol = 0xFF0F172A.toInt(), shoeCol = 0xFFEC4899.toInt(), backwardsCap = true, shades = true, prop = "hover")
+            KidsStickerKind.STICKMAN_SUPERHERO -> drawStickman(c, capCol = 0xFFDC2626.toInt(), shoeCol = 0xFFFACC15.toInt(), backwardsCap = false, shades = false, prop = "hero")
+            KidsStickerKind.STICKMAN_HOODIE -> drawStickman(c, capCol = 0xFF2563EB.toInt(), shoeCol = 0xFFFACC15.toInt(), backwardsCap = true, shades = false, prop = "hoodie")
+            KidsStickerKind.STICKMAN_SURF -> drawStickman(c, capCol = 0xFFF97316.toInt(), shoeCol = 0xFF38BDF8.toInt(), backwardsCap = true, shades = true, prop = "surf")
             KidsStickerKind.STICKMAN_SPORT -> drawStickman(c, capCol = 0xFF16A34A.toInt(), shoeCol = 0xFFF97316.toInt(), backwardsCap = false, shades = false, prop = "soccer")
 
             KidsStickerKind.STEAM_TRAIN -> drawTrain(c, 0xFFDC2626.toInt(), 0xFF2563EB.toInt(), 0xFFFBBF24.toInt(), steam = true)
@@ -663,7 +1264,7 @@ object KidsArtworkRenderer {
         }
     }
 
-    // ==================== 6 ANIMATED STICKMEN WITH SHOES & BASEBALL CAPS ====================
+    // ==================== 12 ANIMATED STICKMEN (CAPS, OUTFITS & RIDES!) ====================
 
     private fun drawStickman(
         c: Canvas,
@@ -673,7 +1274,8 @@ object KidsArtworkRenderer {
         shades: Boolean,
         prop: String
     ) {
-        val bodyShiftY = if (prop == "skate") -10f else 0f
+        val hasBoard = prop == "skate" || prop == "hover" || prop == "surf" || prop == "scooter" || prop == "roller"
+        val bodyShiftY = if (hasBoard) -10f else 0f
         val headCx = 90f
         val headCy = 58f + bodyShiftY
         val neckY = 82f + bodyShiftY
@@ -686,12 +1288,48 @@ object KidsArtworkRenderer {
             c.drawLine(x1, y1, x2, y2, stroke(0xFF0F172A.toInt(), 7f))
         }
 
-        // Optional skateboard underneath Skate Stickman!
-        if (prop == "skate") {
-            c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, fill(0xFFEC4899.toInt()))
-            c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, strokePaint)
-            drawWheel(c, 58f, 165f, 8f, 0xFF22D3EE.toInt())
-            drawWheel(c, 122f, 165f, 8f, 0xFF22D3EE.toInt())
+        // Optional Superhero cape behind stickman
+        if (prop == "hero") {
+            val cape = Path().apply {
+                moveTo(76f, neckY + 4f); lineTo(104f, neckY + 4f)
+                lineTo(132f, footY - 8f); lineTo(48f, footY - 8f); close()
+            }
+            c.drawPath(cape, fill(0xFFDC2626.toInt()))
+            c.drawPath(cape, strokePaint)
+        }
+
+        // Optional ride underneath!
+        when (prop) {
+            "skate" -> {
+                c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, fill(0xFFEC4899.toInt()))
+                c.drawRoundRect(RectF(36f, 148f, 144f, 159f), 6f, 6f, strokePaint)
+                drawWheel(c, 58f, 165f, 8f, 0xFF22D3EE.toInt())
+                drawWheel(c, 122f, 165f, 8f, 0xFF22D3EE.toInt())
+            }
+            "scooter" -> {
+                c.drawRoundRect(RectF(42f, 149f, 134f, 158f), 5f, 5f, fill(0xFF22C55E.toInt()))
+                c.drawRoundRect(RectF(42f, 149f, 134f, 158f), 5f, 5f, strokePaint)
+                drawWheel(c, 54f, 164f, 8f, 0xFFFACC15.toInt())
+                drawWheel(c, 126f, 164f, 8f, 0xFF38BDF8.toInt())
+                c.drawLine(126f, 154f, 138f, 82f, stroke(0xFF0F172A.toInt(), 8f))
+                c.drawLine(126f, 154f, 138f, 82f, stroke(0xFFE2E8F0.toInt(), 4f))
+                c.drawLine(124f, 82f, 150f, 82f, stroke(0xFF22C55E.toInt(), 7f))
+            }
+            "hover" -> {
+                c.drawOval(RectF(44f, 160f, 86f, 172f), fill(0x8822D3EE.toInt()))
+                c.drawOval(RectF(94f, 160f, 136f, 172f), fill(0x88EC4899.toInt()))
+                c.drawRoundRect(RectF(40f, 147f, 140f, 161f), 8f, 8f, fill(0xFF0F172A.toInt()))
+                c.drawRoundRect(RectF(40f, 147f, 140f, 161f), 8f, 8f, stroke(0xFF22D3EE.toInt(), 3.5f))
+                c.drawLine(52f, 154f, 128f, 154f, stroke(0xFFEC4899.toInt(), 4f))
+            }
+            "surf" -> {
+                val sb = Path().apply {
+                    moveTo(28f, 156f); quadTo(90f, 140f, 154f, 154f); quadTo(90f, 172f, 28f, 156f); close()
+                }
+                c.drawPath(sb, fill(0xFFFB923C.toInt()))
+                c.drawPath(sb, strokePaint)
+                c.drawLine(40f, 156f, 142f, 154f, stroke(Color.WHITE, 3.5f))
+            }
         }
 
         // Legs
@@ -700,8 +1338,28 @@ object KidsArtworkRenderer {
         drawLimb(90f, hipY, leftFootX, footY - 8f)
         drawLimb(90f, hipY, rightFootX, footY - 8f)
 
-        // Torso
+        // Torso + optional clothing!
         drawLimb(90f, neckY, 90f, hipY)
+        when (prop) {
+            "hoodie" -> {
+                val r = RectF(68f, neckY + 2f, 112f, hipY + 4f)
+                c.drawRoundRect(r, 12f, 12f, fill(0xFF2563EB.toInt()))
+                c.drawRoundRect(r, 12f, 12f, strokePaint)
+                c.drawLine(85f, neckY + 8f, 85f, neckY + 22f, stroke(Color.WHITE, 2.5f))
+                c.drawLine(95f, neckY + 8f, 95f, neckY + 22f, stroke(Color.WHITE, 2.5f))
+            }
+            "hero" -> {
+                val r = RectF(70f, neckY + 2f, 110f, hipY + 4f)
+                c.drawRoundRect(r, 10f, 10f, fill(0xFF1D4ED8.toInt()))
+                c.drawRoundRect(r, 10f, 10f, strokePaint)
+                c.drawCircle(90f, neckY + 20f, 8f, fill(0xFFFACC15.toInt()))
+            }
+            "soccer" -> {
+                val r = RectF(72f, neckY + 2f, 108f, hipY + 2f)
+                c.drawRoundRect(r, 8f, 8f, fill(0xFF16A34A.toInt()))
+                c.drawRoundRect(r, 8f, 8f, strokePaint)
+            }
+        }
 
         // Arms (expressive poses!)
         val leftHandX: Float
@@ -709,13 +1367,17 @@ object KidsArtworkRenderer {
         val rightHandX: Float
         val rightHandY: Float
         when (prop) {
-            "cheer" -> {
+            "cheer", "hero" -> {
                 leftHandX = 42f; leftHandY = 58f + bodyShiftY
                 rightHandX = 138f; rightHandY = 58f + bodyShiftY
             }
-            "skate" -> {
+            "skate", "surf", "hover" -> {
                 leftHandX = 36f; leftHandY = 82f + bodyShiftY
                 rightHandX = 144f; rightHandY = 76f + bodyShiftY
+            }
+            "scooter" -> {
+                leftHandX = 46f; leftHandY = 92f + bodyShiftY
+                rightHandX = 136f; rightHandY = 84f
             }
             "wave" -> {
                 leftHandX = 44f; leftHandY = 104f + bodyShiftY
@@ -729,21 +1391,35 @@ object KidsArtworkRenderer {
         drawLimb(90f, neckY + 12f, leftHandX, leftHandY)
         drawLimb(90f, neckY + 12f, rightHandX, rightHandY)
 
-        // Big chunky glossy cartoon shoes!
-        fun drawCartoonShoe(cx: Float, cy: Float, flipRight: Boolean) {
-            val left = if (flipRight) cx - 10f else cx - 28f
-            val right = if (flipRight) cx + 28f else cx + 10f
-            val shoeRect = RectF(left, cy - 16f, right, cy + 7f)
-            c.drawRoundRect(shoeRect, 12f, 12f, fill(shoeCol))
-            c.drawRoundRect(shoeRect, 12f, 12f, strokePaint)
-            // White cartoon sneaker sole
-            c.drawRoundRect(RectF(left + 2f, cy + 1f, right - 2f, cy + 7f), 4f, 4f, fill(Color.WHITE))
-            // Glossy toe highlight
-            val shineX = if (flipRight) right - 11f else left + 11f
-            c.drawCircle(shineX, cy - 8f, 4f, fill(0xAAFFFFFF.toInt()))
+        // Footwear: Roller Blades OR Big chunky glossy cartoon shoes!
+        if (prop == "roller") {
+            fun drawMiniBlade(cx: Float, cy: Float, flipRight: Boolean) {
+                val l = if (flipRight) cx - 10f else cx - 26f
+                val r = if (flipRight) cx + 26f else cx + 10f
+                c.drawRoundRect(RectF(l, cy - 14f, r, cy + 5f), 8f, 8f, fill(shoeCol))
+                c.drawRoundRect(RectF(l, cy - 14f, r, cy + 5f), 8f, 8f, strokePaint)
+                for (w in 0..2) {
+                    val wx = l + 6f + w * ((r - l - 12f) / 2f)
+                    c.drawCircle(wx, cy + 12f, 5.5f, fill(0xFF22D3EE.toInt()))
+                    c.drawCircle(wx, cy + 12f, 5.5f, stroke(0xFF0F172A.toInt(), 2f))
+                }
+            }
+            drawMiniBlade(leftFootX, footY, flipRight = false)
+            drawMiniBlade(rightFootX, footY, flipRight = true)
+        } else {
+            fun drawCartoonShoe(cx: Float, cy: Float, flipRight: Boolean) {
+                val left = if (flipRight) cx - 10f else cx - 28f
+                val right = if (flipRight) cx + 28f else cx + 10f
+                val shoeRect = RectF(left, cy - 16f, right, cy + 7f)
+                c.drawRoundRect(shoeRect, 12f, 12f, fill(shoeCol))
+                c.drawRoundRect(shoeRect, 12f, 12f, strokePaint)
+                c.drawRoundRect(RectF(left + 2f, cy + 1f, right - 2f, cy + 7f), 4f, 4f, fill(Color.WHITE))
+                val shineX = if (flipRight) right - 11f else left + 11f
+                c.drawCircle(shineX, cy - 8f, 4f, fill(0xAAFFFFFF.toInt()))
+            }
+            drawCartoonShoe(leftFootX, footY, flipRight = false)
+            drawCartoonShoe(rightFootX, footY, flipRight = true)
         }
-        drawCartoonShoe(leftFootX, footY, flipRight = false)
-        drawCartoonShoe(rightFootX, footY, flipRight = true)
 
         // Optional mini soccer ball next to Sport Stickman!
         if (prop == "soccer") {
@@ -757,14 +1433,17 @@ object KidsArtworkRenderer {
             val gloveCol = if (shades) 0xFF22D3EE.toInt() else Color.WHITE
             c.drawCircle(gx, gy, 13f, fill(gloveCol))
             c.drawCircle(gx, gy, 13f, strokePaint)
-            // Cute cartoon thumb bump
             c.drawCircle(gx + 9f, gy - 7f, 5.5f, fill(gloveCol))
             c.drawCircle(gx + 9f, gy - 7f, 5.5f, strokePaint)
         }
         drawGlove(leftHandX, leftHandY)
         drawGlove(rightHandX, rightHandY)
 
-        // Round cartoon head
+        // Round cartoon head + side ears
+        c.drawCircle(headCx - 28f, headCy + 2f, 6f, fill(Color.WHITE))
+        c.drawCircle(headCx - 28f, headCy + 2f, 6f, strokePaint)
+        c.drawCircle(headCx + 28f, headCy + 2f, 6f, fill(Color.WHITE))
+        c.drawCircle(headCx + 28f, headCy + 2f, 6f, strokePaint)
         c.drawCircle(headCx, headCy, 27f, fill(Color.WHITE))
         c.drawCircle(headCx, headCy, 27f, strokePaint)
 
@@ -776,15 +1455,12 @@ object KidsArtworkRenderer {
             val grin = Path().apply { moveTo(headCx - 10f, headCy + 11f); quadTo(headCx, headCy + 19f, headCx + 11f, headCy + 10f) }
             c.drawPath(grin, stroke(0xFF0F172A.toInt(), 3.2f))
         } else {
-            // Big expressive cartoon eyes
             c.drawOval(RectF(headCx - 13f, headCy - 10f, headCx - 3f, headCy + 3f), fill(0xFF0F172A.toInt()))
             c.drawOval(RectF(headCx + 3f, headCy - 10f, headCx + 13f, headCy + 3f), fill(0xFF0F172A.toInt()))
             c.drawCircle(headCx - 6.5f, headCy - 6f, 2.3f, fill(Color.WHITE))
             c.drawCircle(headCx + 9.5f, headCy - 6f, 2.3f, fill(Color.WHITE))
-            // Rosy cheeks
             c.drawCircle(headCx - 16f, headCy + 6f, 4f, fill(0x66FB7185))
             c.drawCircle(headCx + 16f, headCy + 6f, 4f, fill(0x66FB7185))
-            // Big happy smile
             val smile = Path().apply { moveTo(headCx - 12f, headCy + 8f); quadTo(headCx, headCy + 20f, headCx + 12f, headCy + 8f) }
             c.drawPath(smile, stroke(0xFF0F172A.toInt(), 3.4f))
         }
@@ -793,10 +1469,8 @@ object KidsArtworkRenderer {
         val capDome = RectF(headCx - 29f, headCy - 37f, headCx + 29f, headCy - 4f)
         c.drawArc(capDome, 180f, 180f, true, fill(capCol))
         c.drawArc(capDome, 180f, 180f, true, strokePaint)
-        // Top cap button
         c.drawCircle(headCx, headCy - 37f, 4.5f, fill(if (shades) 0xFF22D3EE.toInt() else Color.WHITE))
         c.drawCircle(headCx, headCy - 37f, 4.5f, strokePaint)
-        // Cap brim (forward right OR backwards left!)
         val brimRect = if (backwardsCap) {
             RectF(headCx - 46f, headCy - 25f, headCx + 24f, headCy - 15f)
         } else {
@@ -804,7 +1478,6 @@ object KidsArtworkRenderer {
         }
         c.drawRoundRect(brimRect, 6f, 6f, fill(capCol))
         c.drawRoundRect(brimRect, 6f, 6f, strokePaint)
-        // Cap front emblem dot
         c.drawCircle(headCx, headCy - 28f, 4.5f, fill(if (shades) 0xFF22D3EE.toInt() else 0xFFFDE047.toInt()))
     }
 
@@ -1752,7 +2425,7 @@ object KidsArtworkRenderer {
         } else {
             drawBackdrop(canvas, spec, null)
         }
-        if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL && dialBmp != null && !dialBmp.isRecycled) {
+        if ((spec.clockStyle != KidsClockStyle.BIG_DIGITAL || spec.stickManHeroEnabled) && dialBmp != null && !dialBmp.isRecycled) {
             canvas.drawBitmap(dialBmp, 0f, 0f, null)
         }
 
@@ -1828,53 +2501,86 @@ object KidsArtworkRenderer {
             canvas.restore()
         }
 
-        // Date
+        // Date, Clock & Telemetry
         val subColor = if (spec.backdrop.isLight) 0xFF1E293B.toInt() else 0xFFE2E8F0.toInt()
-        if (spec.showDate) {
-            val dateY = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 70f else 106f
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = subColor; textSize = 18f; textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            canvas.drawText("TUE 30 DEC", 225f, dateY, p)
-        }
-
-        // Clock
         val timeCol = runCatching { Color.parseColor(spec.timeColorHex) }.getOrDefault(Color.WHITE)
         val shadowCol = if (spec.backdrop.isLight) 0x55FFFFFF else 0x88000000.toInt()
-        if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL || spec.clockStyle == KidsClockStyle.HYBRID) {
-            val hDisp = if (spec.use24Hour) hour else ((hour % 12).let { if (it == 0) 12 else it })
-            val timeStr = String.format(java.util.Locale.US, "%02d:%02d", hDisp, minute)
-            val sz = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 72f else 46f
-            val y = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 146f else 160f
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = sz; textAlign = Paint.Align.CENTER
+        val hDisp = if (spec.use24Hour) hour else ((hour % 12).let { if (it == 0) 12 else it })
+        val timeStr = String.format(java.util.Locale.US, "%02d:%02d", hDisp, minute)
+
+        if (spec.clockStyle == KidsClockStyle.STICKMAN_ANALOG) {
+            if (spec.showDate) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (spec.backdrop.isLight) 0xFFDC2626.toInt() else 0xFFFDE047.toInt()
+                    textSize = 14f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                canvas.drawText("THU DEC 31", 225f, 70f, p)
+            }
+            if (spec.showSteps) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = subColor; textSize = 15f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                canvas.drawText("4250", 96f, 236f, p)
+            }
+            if (spec.showBattery) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (spec.backdrop.isLight) 0xFF15803D.toInt() else 0xFF4ADE80.toInt()
+                    textSize = 15f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                canvas.drawText("92%", 354f, 236f, p)
+            }
+            // Bottom Digital Time inside dark pill!
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = timeCol; textSize = 23f; textAlign = Paint.Align.CENTER
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            p.color = shadowCol; canvas.drawText(timeStr, 227f, y + 2f, p)
-            p.color = timeCol; canvas.drawText(timeStr, 225f, y, p)
+            canvas.drawText(timeStr, 225f, 379f, tp)
+        } else {
+            if (spec.showDate) {
+                val dateY = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 70f else 106f
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = subColor; textSize = 18f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                canvas.drawText("THU 31 DEC", 225f, dateY, p)
+            }
+            if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL || spec.clockStyle == KidsClockStyle.HYBRID) {
+                val sz = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) 72f else 46f
+                val y = if (spec.clockStyle == KidsClockStyle.BIG_DIGITAL) {
+                    if (spec.stickManHeroEnabled) 118f else 146f
+                } else 160f
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = sz; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                p.color = shadowCol; canvas.drawText(timeStr, 227f, y + 2f, p)
+                p.color = timeCol; canvas.drawText(timeStr, 225f, y, p)
+            }
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 16f; textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            if (spec.showSteps) {
+                badgePaint.color = subColor
+                canvas.drawText("4250 STEPS", if (spec.showBattery) 144f else 225f, 368f, badgePaint)
+            }
+            if (spec.showBattery) {
+                badgePaint.color = runCatching { Color.parseColor(spec.backdrop.accentHex) }.getOrDefault(0xFF38BDF8.toInt())
+                canvas.drawText("BAT 92%", if (spec.showSteps) 305f else 225f, 368f, badgePaint)
+            }
         }
+
+        // Analog Hands (drawn ON TOP so StickMan's working Mickey-glove arms swing smoothly over everything!)
         if (spec.clockStyle != KidsClockStyle.BIG_DIGITAL) {
             val hourAngle = ((hour % 12) + minute / 60f) * 30f
             val minAngle = (minute + secondFloat / 60f) * 6f
             val secAngle = secondFloat * 6f
             drawRotatedHand(canvas, renderHourHandBitmap(spec), 200f, 65f, 225f, 225f, hourAngle)
             drawRotatedHand(canvas, renderMinuteHandBitmap(spec), 200f, 30f, 225f, 225f, minAngle)
-            drawRotatedHand(canvas, renderSecondHandBitmap(), 210f, 25f, 225f, 225f, secAngle)
-        }
-
-        // Steps & Battery badges
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 16f; textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        }
-        if (spec.showSteps) {
-            badgePaint.color = subColor
-            canvas.drawText("4250 STEPS", if (spec.showBattery) 144f else 225f, 368f, badgePaint)
-        }
-        if (spec.showBattery) {
-            badgePaint.color = runCatching { Color.parseColor(spec.backdrop.accentHex) }.getOrDefault(0xFF38BDF8.toInt())
-            canvas.drawText("BAT 92%", if (spec.showSteps) 305f else 225f, 368f, badgePaint)
+            drawRotatedHand(canvas, renderSecondHandBitmap(spec), 210f, 25f, 225f, 225f, secAngle)
         }
 
         // Borderless draggable Kid Name
@@ -1927,7 +2633,7 @@ object KidsArtworkRenderer {
         val dialBmp = renderDialOverlayBitmap(spec)
         val hourBmp = renderHourHandBitmap(spec)
         val minBmp = renderMinuteHandBitmap(spec)
-        val secBmp = renderSecondHandBitmap()
+        val secBmp = renderSecondHandBitmap(spec)
 
         val previewBmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         drawLiveWatchFace(Canvas(previewBmp), spec, bgBmp, dialBmp, hour = 10, minute = 10, secondFloat = 0f)

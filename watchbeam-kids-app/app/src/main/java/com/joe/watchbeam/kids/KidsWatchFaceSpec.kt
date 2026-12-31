@@ -45,12 +45,18 @@ enum class KidsStickerKind(
     val category: KidsStickerCategory,
     val defaultMotion: KidsStickerMotion
 ) {
-    // Stickmen with Shoes, Gloves & Baseball Caps!
+    // Stickmen with Shoes, Gloves, Outfits, Skateboards, Roller Blades & Baseball Caps!
     STICKMAN_RED_CAP("Red Cap Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.WIGGLE),
     STICKMAN_BLUE_CAP("Blue Cap Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
     STICKMAN_GOLD_CAP("Champ Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
     STICKMAN_NEON_CAP("Cool Shades", KidsStickerCategory.STICKMEN, KidsStickerMotion.PULSE),
     STICKMAN_SKATER("Skate Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.ZOOM_ACROSS),
+    STICKMAN_ROLLER_BLADES("Roller Blades", KidsStickerCategory.STICKMEN, KidsStickerMotion.ZOOM_ACROSS),
+    STICKMAN_SCOOTER("Scooter Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.ZOOM_ACROSS),
+    STICKMAN_HOVERBOARD("Hover Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
+    STICKMAN_SUPERHERO("Hero Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
+    STICKMAN_HOODIE("Hoodie Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.WIGGLE),
+    STICKMAN_SURF("Surf Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.WIGGLE),
     STICKMAN_SPORT("Sport Stick", KidsStickerCategory.STICKMEN, KidsStickerMotion.BOUNCE),
 
     // Trains
@@ -143,7 +149,45 @@ enum class KidsStickerKind(
     SOCCER_BALL("Soccer Ball", KidsStickerCategory.SPACE_FUN, KidsStickerMotion.SPIN)
 }
 
+enum class StickManOutfit(val label: String) {
+    CLASSIC("Classic Stick"),
+    HOODIE("Street Hoodie"),
+    JERSEY("Sports #61"),
+    SUPERHERO("Superhero"),
+    ASTRONAUT("Space Suit"),
+    GAMER_JACKET("Cyber Jacket"),
+    PIRATE("Pirate Vest"),
+    NINJA("Cyber Ninja")
+}
+
+enum class StickManRide(val label: String) {
+    CARTOON_SHOES("Big Shoes"),
+    SKATEBOARD("Skateboard"),
+    ROLLER_BLADES("Roller Blades"),
+    SCOOTER("Kick Scooter"),
+    SURFBOARD("Surfboard"),
+    HOVERBOARD("Hoverboard"),
+    BMX_BIKE("BMX Bike"),
+    JET_BOOTS("Jet Boots")
+}
+
+enum class StickManCap(val label: String, val capHex: String, val backwards: Boolean, val shades: Boolean) {
+    RED_CAP("Red Cap", "#DC2626", false, false),
+    BLUE_CAP("Blue Backwards", "#2563EB", true, false),
+    GOLD_CAP("Gold Champ", "#F59E0B", false, false),
+    BLACK_NEON("Neon + Shades", "#0F172A", true, true),
+    GREEN_AUSSIE("Aussie Green", "#16A34A", false, false),
+    PINK_CAP("Coral Pink", "#EC4899", false, false),
+    NONE("No Cap", "#000000", false, false)
+}
+
 enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: Boolean) {
+    VINTAGE_CREAM("Vintage Analog", "#DC2626", true),
+    CLASSIC_SLATE("Slate Analog", "#F59E0B", false),
+    RETRO_DIGITAL("Retro Digital", "#22C55E", false),
+    NEON_DIGITAL("Neon Digital", "#22D3EE", false),
+    COMIC_POP("Comic Pop", "#F59E0B", true),
+    SKATE_PARK("Skate Ramp", "#38BDF8", true),
     BLANK_BLACK("Blank Black", "#38BDF8", false),
     BLANK_WHITE("Blank White", "#2563EB", true),
     SUNNY_PARK("Sunny Park", "#16A34A", true),
@@ -166,10 +210,11 @@ enum class KidsBackdrop(val label: String, val accentHex: String, val isLight: B
 }
 
 enum class KidsClockStyle(val label: String) {
+    STICKMAN_ANALOG("Analog + Pill"),
     BIG_DIGITAL("Big Digital"),
-    KIDS_ANALOG("Learn Analog"),
+    KIDS_ANALOG("Classic Analog"),
     FUN_ARMS("Cartoon Arms"),
-    HYBRID("Both!")
+    HYBRID("Digital + Hands")
 }
 
 enum class KidsTextSize(val label: String, val fontSize: Int, val boxW: Int, val boxH: Int) {
@@ -206,6 +251,10 @@ data class KidsWatchFaceSpec(
     val nameSize: KidsTextSize = KidsTextSize.MEDIUM,
     val nameXRatio: Float = 0.50f,
     val nameYRatio: Float = 0.84f,
+    val stickManHeroEnabled: Boolean = false,
+    val stickManOutfit: StickManOutfit = StickManOutfit.CLASSIC,
+    val stickManRide: StickManRide = StickManRide.CARTOON_SHOES,
+    val stickManCap: StickManCap = StickManCap.RED_CAP,
     val stickers: List<KidsPlacedSticker> = emptyList()
 ) {
     val packageName: String
@@ -254,49 +303,72 @@ data class KidsWatchFaceSpec(
                 showSteps = true,
                 customName = "",
                 nameColorHex = if (light) "#111827" else "#38BDF8",
+                stickManHeroEnabled = false,
                 stickers = emptyList()
             )
         }
 
-        fun starterScene(): KidsWatchFaceSpec = KidsWatchFaceSpec(
-            id = "train_adventure",
-            name = "Train Adventure",
-            backdrop = KidsBackdrop.TRAIN_VALLEY,
-            clockStyle = KidsClockStyle.BIG_DIGITAL,
-            timeColorHex = "#111827",
-            nameColorHex = "#DC2626",
-            stickers = listOf(
-                KidsPlacedSticker(
-                    uid = 1001L,
-                    kind = KidsStickerKind.STEAM_TRAIN,
-                    xRatio = 0.50f,
-                    yRatio = 0.67f,
-                    size = KidsStickerSize.BIG,
-                    motion = KidsStickerMotion.ZOOM_ACROSS
-                ),
-                KidsPlacedSticker(
-                    uid = 1002L,
-                    kind = KidsStickerKind.SMILING_SUN,
-                    xRatio = 0.23f,
-                    yRatio = 0.25f,
-                    size = KidsStickerSize.SMALL,
-                    motion = KidsStickerMotion.SPIN
-                ),
-                KidsPlacedSticker(
-                    uid = 1003L,
-                    kind = KidsStickerKind.BIPLANE,
-                    xRatio = 0.78f,
-                    yRatio = 0.28f,
-                    size = KidsStickerSize.SMALL,
-                    motion = KidsStickerMotion.ORBIT_RIM
-                )
-            )
+        fun stickManClassic(existingName: String = ""): KidsWatchFaceSpec = KidsWatchFaceSpec(
+            id = "stickman_classic",
+            name = "StickMan Cap",
+            backdrop = KidsBackdrop.VINTAGE_CREAM,
+            clockStyle = KidsClockStyle.STICKMAN_ANALOG,
+            use24Hour = true,
+            timeColorHex = "#FDE047",
+            showDate = true,
+            showBattery = true,
+            showSteps = true,
+            customName = existingName.take(MAX_NAME_LENGTH),
+            nameColorHex = "#111827",
+            nameSize = KidsTextSize.SMALL,
+            nameXRatio = 0.50f,
+            nameYRatio = 0.23f,
+            stickManHeroEnabled = true,
+            stickManOutfit = StickManOutfit.CLASSIC,
+            stickManRide = StickManRide.CARTOON_SHOES,
+            stickManCap = StickManCap.RED_CAP,
+            stickers = emptyList()
         )
 
+        fun starterScene(): KidsWatchFaceSpec = stickManClassic()
+
         fun randomSurprise(existingName: String = "", rng: Random = Random()): KidsWatchFaceSpec {
+            // 35% chance to build a fun customized Center StickMan watch face!
+            if (rng.nextInt(100) < 35) {
+                val outfit = StickManOutfit.entries[rng.nextInt(StickManOutfit.entries.size)]
+                val ride = StickManRide.entries[rng.nextInt(StickManRide.entries.size)]
+                val cap = StickManCap.entries[rng.nextInt(StickManCap.entries.size)]
+                val bgs = listOf(
+                    KidsBackdrop.VINTAGE_CREAM, KidsBackdrop.CLASSIC_SLATE, KidsBackdrop.SKATE_PARK,
+                    KidsBackdrop.COMIC_POP, KidsBackdrop.NEON_DIGITAL, KidsBackdrop.RETRO_DIGITAL,
+                    KidsBackdrop.SUNSET_SURF, KidsBackdrop.GAMER_RGB
+                )
+                val bg = bgs[rng.nextInt(bgs.size)]
+                val clock = if (rng.nextBoolean()) KidsClockStyle.STICKMAN_ANALOG else KidsClockStyle.BIG_DIGITAL
+                val title = "${outfit.label.substringBefore(' ')} ${ride.label.substringBefore(' ')}"
+                return KidsWatchFaceSpec(
+                    id = idFromName("$title${10 + rng.nextInt(89)}"),
+                    name = title.take(26),
+                    backdrop = bg,
+                    clockStyle = clock,
+                    use24Hour = true,
+                    timeColorHex = if (clock == KidsClockStyle.STICKMAN_ANALOG) "#FDE047" else if (bg.isLight) "#111827" else "#FFFFFF",
+                    customName = existingName.take(MAX_NAME_LENGTH),
+                    nameColorHex = if (bg.isLight) "#111827" else "#38BDF8",
+                    nameSize = KidsTextSize.SMALL,
+                    nameXRatio = 0.50f,
+                    nameYRatio = 0.23f,
+                    stickManHeroEnabled = true,
+                    stickManOutfit = outfit,
+                    stickManRide = ride,
+                    stickManCap = cap,
+                    stickers = emptyList()
+                )
+            }
+
             val themes = listOf(
                 // Kids Themes
-                Triple("Stickman Fun", KidsBackdrop.SUNNY_PARK, listOf(KidsStickerKind.STICKMAN_RED_CAP, KidsStickerKind.STICKMAN_SKATER, KidsStickerKind.SMILING_SUN, KidsStickerKind.PUPPY)),
+                Triple("Stickman Fun", KidsBackdrop.SUNNY_PARK, listOf(KidsStickerKind.STICKMAN_RED_CAP, KidsStickerKind.STICKMAN_SKATER, KidsStickerKind.STICKMAN_ROLLER_BLADES, KidsStickerKind.SMILING_SUN)),
                 Triple("Space Blast", KidsBackdrop.OUTER_SPACE, listOf(KidsStickerKind.SPACE_ROCKET, KidsStickerKind.ASTRONAUT, KidsStickerKind.RINGED_PLANET, KidsStickerKind.JETPACK_ROBOT)),
                 Triple("Monster Rally", KidsBackdrop.RACE_TRACK, listOf(KidsStickerKind.MONSTER_CRUSHER, KidsStickerKind.FLAME_MONSTER, KidsStickerKind.RACE_CAR, KidsStickerKind.HELICOPTER)),
                 Triple("Dino World", KidsBackdrop.DINO_JUNGLE, listOf(KidsStickerKind.T_REX, KidsStickerKind.PTERODACTYL, KidsStickerKind.BRONTOSAURUS, KidsStickerKind.SMILING_SUN)),
@@ -308,8 +380,8 @@ data class KidsWatchFaceSpec(
                 // Teen Themes (14+)
                 Triple("Pro Gamer RGB", KidsBackdrop.GAMER_RGB, listOf(KidsStickerKind.GAME_CONTROLLER, KidsStickerKind.HEADPHONES, KidsStickerKind.VR_HEADSET, KidsStickerKind.LIGHTNING_BOLT)),
                 Triple("Cyber Drift", KidsBackdrop.NEON_CYBER, listOf(KidsStickerKind.JDM_DRIFT, KidsStickerKind.CYBER_MOTO, KidsStickerKind.SAMURAI_MASK, KidsStickerKind.GALAXY_PORTAL)),
-                Triple("Street Skate", KidsBackdrop.SKATE_GRAFFITI, listOf(KidsStickerKind.SKATEBOARD, KidsStickerKind.SNEAKER, KidsStickerKind.BMX_BIKE, KidsStickerKind.MUSIC_EQ)),
-                Triple("Sunset Surf", KidsBackdrop.SUNSET_SURF, listOf(KidsStickerKind.SURFBOARD, KidsStickerKind.SHARK, KidsStickerKind.DRONE_FPV, KidsStickerKind.SMILING_SUN)),
+                Triple("Street Skate", KidsBackdrop.SKATE_GRAFFITI, listOf(KidsStickerKind.SKATEBOARD, KidsStickerKind.STICKMAN_ROLLER_BLADES, KidsStickerKind.SNEAKER, KidsStickerKind.MUSIC_EQ)),
+                Triple("Sunset Surf", KidsBackdrop.SUNSET_SURF, listOf(KidsStickerKind.SURFBOARD, KidsStickerKind.STICKMAN_SURF, KidsStickerKind.DRONE_FPV, KidsStickerKind.SMILING_SUN)),
                 Triple("Hyper Carbon", KidsBackdrop.CARBON_SPEED, listOf(KidsStickerKind.SUPERCAR, KidsStickerKind.STEALTH_JET, KidsStickerKind.DIRT_BIKE, KidsStickerKind.LIGHTNING_BOLT)),
                 Triple("Aurora Cyber", KidsBackdrop.AURORA_PEAKS, listOf(KidsStickerKind.CYBER_WOLF, KidsStickerKind.MECHA_WING, KidsStickerKind.ENERGY_SWORD, KidsStickerKind.GALAXY_PORTAL)),
                 Triple("Night Match", KidsBackdrop.STADIUM_LIGHTS, listOf(KidsStickerKind.FOOTY_BALL, KidsStickerKind.BASKETBALL, KidsStickerKind.SOCCER_BALL, KidsStickerKind.ESPORTS_TROPHY))
@@ -342,6 +414,7 @@ data class KidsWatchFaceSpec(
                 timeColorHex = textColor,
                 customName = existingName.take(MAX_NAME_LENGTH),
                 nameColorHex = if (backdrop.isLight) "#DC2626" else "#38BDF8",
+                stickManHeroEnabled = false,
                 stickers = stickers
             )
         }
@@ -390,6 +463,10 @@ class KidsToyboxStore(private val context: Context) {
                     put("nameSize", s.nameSize.name)
                     put("nameXRatio", s.nameXRatio.toDouble())
                     put("nameYRatio", s.nameYRatio.toDouble())
+                    put("stickManHeroEnabled", s.stickManHeroEnabled)
+                    put("stickManOutfit", s.stickManOutfit.name)
+                    put("stickManRide", s.stickManRide.name)
+                    put("stickManCap", s.stickManCap.name)
                     val stArr = JSONArray()
                     s.stickers.forEach { st ->
                         stArr.put(JSONObject().apply {
@@ -438,6 +515,9 @@ class KidsToyboxStore(private val context: Context) {
                 val backdrop = runCatching { KidsBackdrop.valueOf(o.optString("backdrop")) }.getOrDefault(KidsBackdrop.SUNNY_PARK)
                 val clockStyle = runCatching { KidsClockStyle.valueOf(o.optString("clockStyle")) }.getOrDefault(KidsClockStyle.BIG_DIGITAL)
                 val nameSize = runCatching { KidsTextSize.valueOf(o.optString("nameSize")) }.getOrDefault(KidsTextSize.MEDIUM)
+                val outfit = runCatching { StickManOutfit.valueOf(o.optString("stickManOutfit")) }.getOrDefault(StickManOutfit.CLASSIC)
+                val ride = runCatching { StickManRide.valueOf(o.optString("stickManRide")) }.getOrDefault(StickManRide.CARTOON_SHOES)
+                val cap = runCatching { StickManCap.valueOf(o.optString("stickManCap")) }.getOrDefault(StickManCap.RED_CAP)
                 val photoVal = if (o.isNull("customPhotoPath")) null else o.optString("customPhotoPath").takeIf { it.isNotBlank() }
                 list.add(
                     KidsWatchFaceSpec(
@@ -457,6 +537,10 @@ class KidsToyboxStore(private val context: Context) {
                         nameSize = nameSize,
                         nameXRatio = o.optDouble("nameXRatio", 0.5).toFloat().coerceIn(0.18f, 0.82f),
                         nameYRatio = o.optDouble("nameYRatio", 0.84).toFloat().coerceIn(0.10f, 0.90f),
+                        stickManHeroEnabled = o.optBoolean("stickManHeroEnabled", false),
+                        stickManOutfit = outfit,
+                        stickManRide = ride,
+                        stickManCap = cap,
                         stickers = stList.take(KidsWatchFaceSpec.MAX_STICKERS)
                     )
                 )
